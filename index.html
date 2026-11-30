@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100b0b">
+    <meta name="description" content="Explore the amber-lit caverns and vapor chambers of Amber Alembic.">
+    <title>Amber Alembic</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell" aria-label="Amber Alembic game">
+      <canvas id="game-canvas" aria-label="Amber cavern game scene"></canvas>
+
+      <header class="hud" aria-live="polite">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <div>
+            <p class="eyebrow">THE UNDERREALM · FIELD NOTES</p>
+            <h1>AMBER <span>ALEMBIC</span></h1>
+          </div>
+        </div>
+        <div class="hud-meta">
+          <div class="location">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span><span id="level-location">THE HOLLOW</span> · <strong>DEPTH <b id="depth-value">01</b></strong></span>
+          </div>
+          <div class="collectible-count" id="collectible-count" aria-label="Amber droplets collected">
+            <span class="drop-icon" aria-hidden="true"></span>
+            <span class="collectible-label" id="collectible-label">AMBER DROPS</span>
+            <strong id="collectible-value" aria-live="polite">0 <i>/</i> 3</strong>
+          </div>
+          <div class="vapor-count" id="vapor-count" aria-label="Vapor motes collected" hidden>
+            <span class="vapor-icon" aria-hidden="true"></span>
+            <span>VAPOR MOTES</span>
+            <strong id="vapor-value" aria-live="polite">0 <i>/</i> 4</strong>
+          </div>
+          <div class="pure-elixir-count" id="pure-elixir-count" aria-label="Pure elixir not yet available" hidden>
+            <span class="elixir-icon" aria-hidden="true"></span>
+            <span>PURE ELIXIR</span>
+            <strong id="pure-elixir-value" aria-live="polite">READY</strong>
+          </div>
+          <div class="station-progress" id="station-progress" role="progressbar" aria-label="Condenser sequence progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" hidden>
+            <span class="station-progress-label">SEQUENCE</span>
+            <div class="station-progress-markers" aria-hidden="true">
+              <span class="station-marker" id="station-marker-1">1</span>
+              <span class="station-marker" id="station-marker-2">2</span>
+              <span class="station-marker" id="station-marker-3">3</span>
+            </div>
+            <strong id="station-progress-value" aria-live="polite">0 / 3</strong>
+          </div>
+          <div class="vitals-count" aria-label="Player vitality">
+            <span class="vitals-label">VITALS</span>
+            <div class="health-pips" id="health-value" aria-label="3 of 3 vitality" aria-live="polite">
+              <span class="health-pip" aria-hidden="true">♥</span>
+              <span class="health-pip" aria-hidden="true">♥</span>
+              <span class="health-pip" aria-hidden="true">♥</span>
+            </div>
+          </div>
+          <div class="heat-meter" id="heat-meter">
+            <div class="heat-heading">
+              <span><span class="flask-icon" aria-hidden="true">⚗</span> FLASK HEAT <small class="heat-zone-label" id="heat-zone-label" hidden>HEAT ZONE</small></span>
+              <strong id="heat-value">0%</strong>
+            </div>
+            <div class="heat-track" id="heat-track" role="progressbar" aria-label="Flask heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="heat-fill" id="heat-fill"></span>
+            </div>
+            <small class="coolant-status" id="coolant-status" aria-live="polite" hidden></small>
+          </div>
+          <div class="pressure-meter" id="pressure-meter" hidden>
+            <div class="pressure-heading">
+              <span><span class="pressure-dot" aria-hidden="true"></span> CHAMBER PRESSURE</span>
+              <strong id="pressure-value">0%</strong>
+            </div>
+            <div class="pressure-track" id="pressure-track" role="progressbar" aria-label="Chamber pressure" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="pressure-fill" id="pressure-fill"></span>
+            </div>
+            <small class="pressure-status" id="pressure-status" aria-live="polite">PRESSURE STABLE</small>
+          </div>
+          <div class="gravity-status" id="gravity-status">
+            <span>GRAVITY</span>
+            <div class="gravity-reading">
+              <strong id="gravity-value" aria-live="polite">↓ DOWN</strong>
+              <small class="gravity-timer" id="gravity-timer" aria-label="Time until gravity shifts" hidden></small>
+              <small class="gravity-control-note" id="gravity-control-note" hidden>TAP MOVE 5X TO SHIFT</small>
+            </div>
+          </div>
+          <small class="barrier-status" id="barrier-status" aria-live="polite" hidden></small>
+          <small class="drip-status" id="drip-status" aria-live="polite" hidden></small>
+          <div class="gate-status" id="gate-status">
+            <span class="gate-light" aria-hidden="true"></span>
+            <strong id="gate-status-label" aria-live="polite">GATE SEALED · 0/3 DROPS</strong>
+          </div>
+        </div>
+      </header>
+
+      <div class="coordinates" aria-label="Player location">
+        <span class="coordinate-label">POSITION</span>
+        <span id="position-value">X 00.0 <i>/</i> Y 00.0</span>
+      </div>
+
+      <div class="objective-tracker" aria-label="Level objective">
+        <span class="objective-heading" id="objective-heading">LEVEL 1 OBJECTIVE</span>
+        <strong id="objective-value" aria-live="polite">COLLECT AMBER DROPS · 0/3</strong>
+        <span class="objective-guidance" id="objective-guidance">AVOID RESIN · REST TO COOL</span>
+      </div>
+
+      <footer class="hint-bar" aria-hidden="true">
+        <span class="hint-key">WASD</span>
+        <span class="hint-key">↑ ↓ ← →</span>
+        <span class="hint-copy">TO MOVE</span>
+        <span class="hint-key" id="hint-interact-key" hidden>E</span>
+        <span class="hint-copy" id="hint-interact-copy" hidden>TO INTERACT</span>
+        <span class="hint-divider"></span>
+        <span class="hint-copy" id="hint-atmosphere">A QUIET PLACE, FAR BELOW</span>
+      </footer>
+
+      <section class="start-screen" id="start-screen" aria-labelledby="intro-title">
+        <div class="intro-card">
+          <p class="eyebrow intro-kicker"><span></span> A SMALL CAVE OF WONDERS</p>
+          <h2 id="intro-title">Where the<br><em>stone remembers.</em></h2>
+          <p class="intro-copy">A warm light flickers in the deep. Take a moment, find your footing, and see what the cavern keeps.</p>
+          <button class="begin-button" id="begin-button" type="button">
+            <span>ENTER THE HOLLOW</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="control-note">MOVE WITH <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> OR ARROW KEYS</p>
+        </div>
+        <div class="edition-note"><span>FIELD JOURNAL</span><span>NO. 001 — AMBER CAVERN</span></div>
+      </section>
+
+      <section class="start-screen level2-title-screen" id="level2-title-screen" aria-labelledby="level2-title" hidden>
+        <div class="intro-card">
+          <p class="eyebrow intro-kicker"><span></span> FIELD JOURNAL · CHAPTER 002</p>
+          <h2 id="level2-title">Resin<br><em>Labyrinth.</em></h2>
+          <p class="intro-copy">Recover four resin droplets and reach the sealed exit. Find two blue coolant drops; avoid heat pools and falling resin, follow cyan routes, and time rotating barriers and gravity shifts.</p>
+          <div class="level2-briefing">
+            <div><span>RECOVER</span><strong>4 resin droplets</strong></div>
+            <div><span>THREAD</span><strong>5 resin hazards</strong></div>
+            <div><span>ESCAPE</span><strong>Open the amber gate</strong></div>
+          </div>
+          <div class="level2-actions">
+            <button class="begin-button" id="level2-start-button" type="button">
+              <span>ENTER RESIN LABYRINTH</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="level2-back-button" id="level2-back-button" type="button">BACK TO LEVEL 1 RESULTS</button>
+          </div>
+          <p class="control-note">MOVE WITH WASD OR ARROW KEYS · REST TO COOL</p>
+        </div>
+        <div class="edition-note"><span>FIELD JOURNAL</span><span>NO. 002 — RESIN LABYRINTH</span></div>
+      </section>
+
+      <section class="start-screen level3-title-screen" id="level3-title-screen" aria-labelledby="level3-title" hidden>
+        <div class="intro-card">
+          <p class="eyebrow intro-kicker"><span></span> FIELD JOURNAL · CHAPTER 003</p>
+          <h2 id="level3-title">Vapor<br><em>Condensation.</em></h2>
+          <p class="intro-copy">Gravity rotates every five movement presses. Follow each field's arrow to collect four vapor motes, then activate the three numbered condensers in order; a wrong station resets the sequence. Use E near stations and control valves to activate or vent them. The pure elixir appears after the puzzle; collect it and four condensate drops to open the exit.</p>
+          <div class="level3-briefing">
+            <div><span>RECOVER</span><strong>4 condensate drops</strong></div>
+            <div><span>CHARGE</span><strong>4 motes · 3 condensers in order</strong></div>
+            <div><span>ESCAPE</span><strong>Pure elixir · 4 drops · open the gate</strong></div>
+          </div>
+          <div class="level3-actions">
+            <button class="begin-button" id="level3-start-button" type="button">
+              <span>ENTER VAPOR CONDENSATION</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="level2-back-button" id="level3-back-button" type="button">BACK TO LEVEL 2 RESULTS</button>
+          </div>
+          <p class="control-note">MOVE WITH WASD · GRAVITY SHIFTS EVERY 5 PRESSES · REST TO COOL</p>
+        </div>
+        <div class="edition-note"><span>FIELD JOURNAL</span><span>NO. 003 — VAPOR CONDENSATION</span></div>
+      </section>
+
+      <section class="game-over-screen" id="game-over-screen" aria-labelledby="game-over-title" hidden>
+        <div class="intro-card">
+          <p class="eyebrow intro-kicker"><span></span> THE FLASK HAS GONE QUIET</p>
+          <h2 id="game-over-title">A moment<br><em>to cool down.</em></h2>
+          <p class="intro-copy" id="game-over-copy">The amber brew overheated. Your field notes are safe; take a breath and try the cavern again.</p>
+          <button class="begin-button" id="restart-button" type="button">
+            <span id="game-over-restart-label">RESTART LEVEL 1</span>
+            <span class="button-arrow" aria-hidden="true">↻</span>
+          </button>
+          <p class="control-note">YOUR DROPLETS AND VITALITY WILL RESET</p>
+        </div>
+      </section>
+
+      <section class="completion-screen" id="completion-screen" aria-labelledby="completion-title" aria-live="assertive" hidden>
+        <div class="intro-card">
+          <p class="eyebrow intro-kicker"><span></span> <span id="completion-kicker-text">THE HOLLOW RELEASES ITS LIGHT</span></p>
+          <h2 id="completion-title"><span id="completion-level-name">Level 1</span><br><em>complete.</em></h2>
+          <p class="intro-copy" id="completion-copy">Every amber droplet is secured. You found the exit flask and kept the brew from boiling over.</p>
+          <div class="completion-status" id="completion-status" role="status">LEVEL 1 STATUS · COMPLETE</div>
+          <div class="score-panel" aria-label="Level score">
+            <div class="score-total">
+              <span>FINAL SCORE</span>
+              <strong id="completion-score">0</strong>
+            </div>
+            <div class="score-breakdown">
+              <div><span>DROPLETS</span><strong id="score-drops">+0</strong></div>
+              <div><span>VITALITY</span><strong id="score-vitals">+0</strong></div>
+              <div><span id="score-hazards-label">RESIN AVOIDANCE</span><strong id="score-hazards">+0</strong></div>
+              <div><span>HEAT CONTROL</span><strong id="score-heat">+0</strong></div>
+            </div>
+          </div>
+          <div class="collected-items" aria-label="Collected items summary">
+            <span class="summary-heading">ITEMS RECOVERED</span>
+            <div class="collected-items-grid">
+              <div><span class="item-gem" aria-hidden="true"></span><span id="completion-item-1">Amber drop 01</span></div>
+              <div><span class="item-gem" aria-hidden="true"></span><span id="completion-item-2">Amber drop 02</span></div>
+              <div><span class="item-gem" aria-hidden="true"></span><span id="completion-item-3">Amber drop 03</span></div>
+              <div id="completion-fourth-drop" hidden><span class="item-gem" aria-hidden="true"></span><span id="completion-item-4">Amber drop 04</span></div>
+              <div id="completion-coolant-row" hidden><span class="item-coolant" aria-hidden="true"></span><span id="completion-coolant-label">Coolant 0/2</span></div>
+              <div><span class="item-flask" aria-hidden="true">⚗</span><span>Exit flask</span></div>
+            </div>
+          </div>
+          <div class="completion-summary" aria-label="Level completion summary">
+            <div><span>VITALITY</span><strong id="completion-vitals">3 / 3</strong></div>
+            <div><span id="completion-hits-label">RESIN HITS</span><strong id="completion-hits">0</strong></div>
+            <div><span>FLASK HEAT</span><strong id="completion-heat">0%</strong></div>
+          </div>
+          <div class="completion-actions">
+            <button class="begin-button unlock-level-button" id="completion-progress-button" type="button">
+              <span id="completion-progress-label">UNLOCK LEVEL 2</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="begin-button replay-level-button" id="completion-restart-button" type="button">
+              <span id="completion-restart-label">REPLAY LEVEL 1</span>
+              <span class="button-arrow" aria-hidden="true">↻</span>
+            </button>
+          </div>
+          <p class="control-note" id="level2-message" aria-live="polite">Unlock the next expedition or replay Level 1.</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

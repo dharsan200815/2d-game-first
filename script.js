@@ -1,0 +1,3356 @@
+(() => {
+  const canvas = document.getElementById('game-canvas');
+  const startScreen = document.getElementById('start-screen');
+  const beginButton = document.getElementById('begin-button');
+  const positionValue = document.getElementById('position-value');
+  const depthValue = document.getElementById('depth-value');
+  const levelLocation = document.getElementById('level-location');
+  const collectibleValue = document.getElementById('collectible-value');
+  const collectibleLabel = document.getElementById('collectible-label');
+  const collectibleCountLabel = document.getElementById('collectible-count');
+  const vaporCount = document.getElementById('vapor-count');
+  const vaporValue = document.getElementById('vapor-value');
+  const pureElixirCount = document.getElementById('pure-elixir-count');
+  const pureElixirValue = document.getElementById('pure-elixir-value');
+  const stationProgress = document.getElementById('station-progress');
+  const stationProgressValue = document.getElementById('station-progress-value');
+  const stationMarkers = [
+    document.getElementById('station-marker-1'),
+    document.getElementById('station-marker-2'),
+    document.getElementById('station-marker-3')
+  ];
+  const healthValue = document.getElementById('health-value');
+  const healthPips = Array.from(healthValue.querySelectorAll('.health-pip'));
+  const heatMeter = document.getElementById('heat-meter');
+  const heatValue = document.getElementById('heat-value');
+  const heatTrack = document.getElementById('heat-track');
+  const heatFill = document.getElementById('heat-fill');
+  const heatZoneLabel = document.getElementById('heat-zone-label');
+  const coolantStatus = document.getElementById('coolant-status');
+  const pressureMeter = document.getElementById('pressure-meter');
+  const pressureValue = document.getElementById('pressure-value');
+  const pressureTrack = document.getElementById('pressure-track');
+  const pressureFill = document.getElementById('pressure-fill');
+  const pressureStatus = document.getElementById('pressure-status');
+  const gravityValue = document.getElementById('gravity-value');
+  const gravityStatus = document.getElementById('gravity-status');
+  const gravityTimer = document.getElementById('gravity-timer');
+  const gravityControlNote = document.getElementById('gravity-control-note');
+  const barrierStatus = document.getElementById('barrier-status');
+  const dripStatus = document.getElementById('drip-status');
+  const gateStatus = document.getElementById('gate-status');
+  const gateStatusLabel = document.getElementById('gate-status-label');
+  const objectiveValue = document.getElementById('objective-value');
+  const objectiveHeading = document.getElementById('objective-heading');
+  const objectiveGuidance = document.getElementById('objective-guidance');
+  const gameOverScreen = document.getElementById('game-over-screen');
+  const restartButton = document.getElementById('restart-button');
+  const gameOverRestartLabel = document.getElementById('game-over-restart-label');
+  const completionScreen = document.getElementById('completion-screen');
+  const completionRestartButton = document.getElementById('completion-restart-button');
+  const completionRestartLabel = document.getElementById('completion-restart-label');
+  const completionLevelName = document.getElementById('completion-level-name');
+  const completionKicker = document.getElementById('completion-kicker-text');
+  const completionCopy = document.getElementById('completion-copy');
+  const completionStatus = document.getElementById('completion-status');
+  const completionActions = document.querySelector('.completion-actions');
+  const completionFourthDrop = document.getElementById('completion-fourth-drop');
+  const completionCoolantRow = document.getElementById('completion-coolant-row');
+  const completionCoolantLabel = document.getElementById('completion-coolant-label');
+  const completionItemLabels = [
+    document.getElementById('completion-item-1'),
+    document.getElementById('completion-item-2'),
+    document.getElementById('completion-item-3'),
+    document.getElementById('completion-item-4')
+  ];
+  const completionVitals = document.getElementById('completion-vitals');
+  const completionHits = document.getElementById('completion-hits');
+  const completionHeat = document.getElementById('completion-heat');
+  const completionScore = document.getElementById('completion-score');
+  const scoreDrops = document.getElementById('score-drops');
+  const scoreVitals = document.getElementById('score-vitals');
+  const scoreHazards = document.getElementById('score-hazards');
+  const scoreHazardsLabel = document.getElementById('score-hazards-label');
+  const completionHitsLabel = document.getElementById('completion-hits-label');
+  const scoreHeat = document.getElementById('score-heat');
+  const completionProgressButton = document.getElementById('completion-progress-button');
+  const completionProgressLabel = document.getElementById('completion-progress-label');
+  const level2Message = document.getElementById('level2-message');
+  const level2TitleScreen = document.getElementById('level2-title-screen');
+  const level2StartButton = document.getElementById('level2-start-button');
+  const level2BackButton = document.getElementById('level2-back-button');
+  const level3TitleScreen = document.getElementById('level3-title-screen');
+  const level3StartButton = document.getElementById('level3-start-button');
+  const level3BackButton = document.getElementById('level3-back-button');
+  const hintAtmosphere = document.getElementById('hint-atmosphere');
+  const hintInteractKey = document.getElementById('hint-interact-key');
+  const hintInteractCopy = document.getElementById('hint-interact-copy');
+  const context = canvas.getContext('2d');
+
+  if (!context) {
+    throw new Error('Amber Alembic requires a browser with Canvas 2D support.');
+  }
+
+  function getCondenserSequence() {
+    return activeLevelData.condenserSequence ||
+      (activeLevelData.condensers || []).map((condenser, index) => index);
+  }
+
+  function getCondenserSequenceOrder(stationIndex) {
+    return getCondenserSequence().indexOf(stationIndex) + 1;
+  }
+
+  function getVaporStreamAtPlayer() {
+    if (activeLevel !== 3) return null;
+    const playerLeft = player.x - playerHalfWidth;
+    const playerRight = player.x + playerHalfWidth;
+    const playerTop = player.y - playerHalfHeight;
+    const playerBottom = player.y + playerHalfHeight;
+    const streams = activeLevelData.vaporStreams || [];
+    for (let index = 0; index < streams.length; index += 1) {
+      const stream = streams[index];
+      const left = stream.x * width;
+      const right = left + stream.width * width;
+      const top = stream.y * height;
+      const bottom = top + stream.height * height;
+      if (playerRight > left && playerLeft < right && playerBottom > top && playerTop < bottom) {
+        return { stream, index };
+      }
+    }
+    return null;
+  }
+
+  function updateGravityHud() {
+    gravityValue.textContent = gravityDirections[gravityIndex].label;
+    const timedGravity = activeLevel === 2;
+    gravityStatus.classList.toggle('is-timed', timedGravity);
+    gravityTimer.hidden = !timedGravity;
+    gravityControlNote.hidden = activeLevel !== 3;
+    const timerText = timedGravity
+      ? `NEXT SHIFT IN ${Math.max(1, Math.ceil(gravityShiftInterval - gravityCycleElapsed))}S`
+      : '';
+    if (timerText !== displayedGravityTimer) {
+      gravityTimer.textContent = timerText;
+      displayedGravityTimer = timerText;
+    }
+  }
+
+  function spawnVaporStreamContactParticles(stream, entering) {
+    const flowAngle = Math.atan2(stream.directionY, stream.directionX) + (entering ? Math.PI : 0);
+    for (let index = 0; index < 8; index += 1) {
+      const angle = flowAngle + (index / 7 - .5) * Math.PI;
+      const speed = 22 + (index % 4) * 9;
+      pickupParticles.push({
+        x: player.x,
+        y: player.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: 2 + (index % 3),
+        life: .48,
+        maxLife: .48,
+        warmth: false,
+        coolant: false,
+        vapor: true,
+        angle
+      });
+    }
+  }
+
+  function updateGateHud(message) {
+    gateStatus.classList.toggle('is-open', gateUnlocked);
+    gateStatus.classList.toggle('is-blocked', !gateUnlocked && Boolean(message));
+    gateStatusLabel.textContent = message || (gateUnlocked
+      ? 'GATE OPEN · EXIT READY'
+      : gateProgressLabel());
+  }
+
+  function gateProgressLabel() {
+    if (activeLevel !== 3) return `GATE SEALED · ${collectedCount}/${droplets.length} DROPS`;
+    return `GATE SEALED · D${collectedCount}/${droplets.length} V${vaporCollectedCount}/${vaporCollectibles.length} C${activatedCondenserIndices.size}/${activeLevelData.condensers.length} E${pureElixirCollected ? 1 : 0}/1`;
+  }
+
+  function updateObjectiveHud() {
+    objectiveHeading.textContent = `LEVEL ${activeLevel} OBJECTIVE`;
+    const hazardName = activeLevel === 3 ? 'VAPOR' : 'RESIN';
+    const hazardGuidance = resinHits === 0
+      ? `AVOID ${hazardName} · REST TO COOL`
+      : `${hazardName} HITS · ${resinHits} · REST TO COOL`;
+    if (levelComplete) {
+      objectiveValue.textContent = `LEVEL ${activeLevel} COMPLETE`;
+      objectiveGuidance.textContent = 'AMBER FLASK RECOVERED';
+    } else if (gateUnlocked) {
+      objectiveValue.textContent = 'GATE OPEN · REACH EXIT FLASK';
+      objectiveGuidance.textContent = hazardGuidance;
+    } else if (activeLevel === 3 && vaporCollectedCount < vaporCollectibles.length) {
+      objectiveValue.textContent = `COLLECT VAPOR MOTES · ${vaporCollectedCount}/${vaporCollectibles.length}`;
+      objectiveGuidance.textContent = condenserFeedbackTimer > 0
+        ? condenserFeedback
+        : vaporFeedbackTimer > 0
+          ? vaporFeedback
+        : 'CHARGE NUMBERED CONDENSERS IN ORDER AFTER COLLECTING VAPOR';
+    } else if (activeLevel === 3 && activatedCondenserIndices.size < activeLevelData.condensers.length) {
+      objectiveValue.textContent = `ACTIVATE CONDENSERS · ${activatedCondenserIndices.size}/${activeLevelData.condensers.length}`;
+      objectiveGuidance.textContent = condenserFeedbackTimer > 0
+        ? condenserFeedback
+        : vaporFeedbackTimer > 0
+          ? vaporFeedback
+        : nearbyCondenser && !activatedCondenserIndices.has(nearbyCondenser.index)
+          ? `PRESS E · SEQUENCE ${String(getCondenserSequenceOrder(nearbyCondenser.index)).padStart(2, '0')}`
+          : nearbyCondenser
+            ? `SEQUENCE PROGRESS · ${condenserSequenceProgress}/${activeLevelData.condensers.length}`
+            : nearbyControlValve
+              ? `CONTROL VALVE ${String(nearbyControlValve.index + 1).padStart(2, '0')} · PRESS E TO VENT`
+              : `ACTIVATE CONDENSERS IN ORDER · ${condenserSequenceProgress}/${activeLevelData.condensers.length}`;
+    } else if (activeLevel === 3 && pureElixirSpawned && !pureElixirCollected) {
+      objectiveValue.textContent = 'COLLECT THE PURE ELIXIR';
+      objectiveGuidance.textContent = collectedCount === droplets.length
+        ? 'PURE ELIXIR RELEASED · TOUCH IT TO OPEN THE EXIT'
+        : 'PURE ELIXIR RELEASED · COLLECT IT AND REMAINING DROPS';
+    } else {
+      const collectibleName = activeLevel === 1 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
+      objectiveValue.textContent = `COLLECT ${collectibleName} DROPS · ${collectedCount}/${droplets.length}`;
+      objectiveGuidance.textContent = hazardGuidance;
+    }
+    if (activeLevel === 3 && !levelComplete && condenserFeedbackTimer > 0) {
+      objectiveGuidance.textContent = condenserFeedback;
+    }
+    if (activeLevel === 3 && !levelComplete && pressureFeedbackTimer > 0) {
+      objectiveGuidance.textContent = pressureFeedback;
+    }
+    if (activeLevel === 3 && !levelComplete && gravityFeedbackTimer > 0) {
+      objectiveGuidance.textContent = gravityFeedback;
+    }
+    if (activeLevel === 3 && !levelComplete && pureElixirSpawned && !pureElixirCollected && !gateUnlocked) {
+      objectiveGuidance.textContent = collectedCount === droplets.length
+        ? 'PURE ELIXIR RELEASED · TOUCH IT TO OPEN THE EXIT'
+        : 'PURE ELIXIR RELEASED · COLLECT IT AND REMAINING DROPS';
+    }
+  }
+
+  function updateLevelHud() {
+    levelLocation.textContent = activeLevelData.location;
+    const collectibleName = activeLevel === 1 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
+    collectibleLabel.textContent = `${collectibleName} DROPS`;
+    collectibleCountLabel.setAttribute('aria-label', `${collectibleName.charAt(0)}${collectibleName.slice(1).toLowerCase()} droplets collected`);
+    updateVaporHud();
+    updatePureElixirHud();
+    hintAtmosphere.textContent = activeLevel === 1
+      ? 'A QUIET PLACE, FAR BELOW'
+      : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS' : 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS';
+    hintInteractKey.hidden = activeLevel !== 3;
+    hintInteractCopy.hidden = activeLevel !== 3;
+    completionItemLabels.forEach((label, index) => {
+      const itemName = activeLevel === 1 ? 'Amber' : activeLevel === 2 ? 'Resin' : 'Condensate';
+      label.textContent = `${itemName} drop ${String(index + 1).padStart(2, '0')}`;
+    });
+    completionFourthDrop.hidden = droplets.length < 4;
+    completionCoolantRow.hidden = activeLevel !== 2 || coolantDrops.length === 0;
+    completionCoolantLabel.textContent = `Coolant ${coolantCollectedCount}/${coolantDrops.length}`;
+    updateCondenserHud();
+    updatePressureHud();
+  }
+
+  function updateVaporHud() {
+    vaporCount.hidden = activeLevel !== 3;
+    vaporValue.textContent = `${vaporCollectedCount} / ${vaporCollectibles.length}`;
+    vaporCount.setAttribute('aria-label', `Vapor motes collected: ${vaporCollectedCount} of ${vaporCollectibles.length}`);
+  }
+
+  function updatePureElixirHud() {
+    const visible = activeLevel === 3 && pureElixirSpawned;
+    pureElixirCount.hidden = !visible;
+    pureElixirCount.classList.toggle('is-ready', visible && !pureElixirCollected);
+    pureElixirCount.classList.toggle('is-collected', visible && pureElixirCollected);
+    pureElixirValue.textContent = pureElixirCollected ? 'SECURED' : 'READY';
+    pureElixirCount.setAttribute(
+      'aria-label',
+      pureElixirCollected ? 'Pure elixir collected' : visible ? 'Pure elixir available to collect' : 'Pure elixir not yet available'
+    );
+  }
+
+  function updateCondenserHud() {
+    stationProgress.hidden = activeLevel !== 3;
+    const total = activeLevelData.condensers ? activeLevelData.condensers.length : 0;
+    stationProgress.classList.toggle('is-error', condenserSequenceErrorTimer > 0);
+    stationProgressValue.textContent = `${condenserSequenceProgress} / ${total}`;
+    stationProgress.setAttribute('aria-valuemax', String(total));
+    stationProgress.setAttribute('aria-valuenow', String(condenserSequenceProgress));
+    const sequence = getCondenserSequence();
+    const nextStation = sequence[condenserSequenceProgress];
+    stationProgress.setAttribute(
+      'aria-label',
+      `${condenserSequenceProgress} of ${total} condenser sequence steps complete${nextStation === undefined ? '' : `; next is station ${getCondenserSequenceOrder(nextStation)}`}`
+    );
+    stationMarkers.forEach((marker, stepIndex) => {
+      const stationIndex = sequence[stepIndex];
+      marker.classList.toggle('is-active', activatedCondenserIndices.has(stationIndex));
+      marker.classList.toggle('is-next', stepIndex === condenserSequenceProgress && stepIndex < total);
+      marker.classList.toggle('is-error', Boolean(condenserErrorEffects[stationIndex]));
+    });
+  }
+
+  function updateCompletionActions() {
+    const levelOneComplete = activeLevel === 1;
+    const levelTwoComplete = activeLevel === 2;
+    const levelThreeComplete = activeLevel === 3;
+    const progressionUnlocked = levelOneComplete ? level2Unlocked : levelTwoComplete ? level3Unlocked : false;
+    completionProgressButton.disabled = levelThreeComplete;
+    completionProgressButton.classList.toggle('is-unlocked', progressionUnlocked || levelThreeComplete);
+    completionProgressButton.setAttribute('aria-pressed', String(progressionUnlocked || levelThreeComplete));
+    completionActions.classList.toggle('is-single', levelThreeComplete);
+    completionProgressLabel.textContent = levelOneComplete
+      ? (level2Unlocked ? 'ENTER RESIN LABYRINTH' : 'UNLOCK LEVEL 2')
+      : levelTwoComplete ? 'CONTINUE TO LEVEL 3' : levelThreeComplete ? 'EXPEDITION COMPLETE' : 'CONTINUE';
+    completionRestartLabel.textContent = levelOneComplete
+      ? 'REPLAY LEVEL 1'
+      : levelTwoComplete ? 'REPLAY RESIN LABYRINTH' : 'REPLAY VAPOR CONDENSATION';
+    gameOverRestartLabel.textContent = `RESTART LEVEL ${activeLevel}`;
+    level2Message.textContent = levelOneComplete
+      ? (level2Unlocked
+        ? 'RESIN LABYRINTH IS UNLOCKED · READY TO ENTER'
+        : 'Unlock the next expedition or replay Level 1.')
+      : levelTwoComplete
+        ? 'LEVEL 2 CLEARED · LEVEL 3 UNLOCKED'
+        : levelThreeComplete
+          ? 'VAPOR CONDENSATION CLEARED · YOUR FIELD JOURNAL IS COMPLETE.'
+          : 'THE RESIN LABYRINTH IS CLEARED · REPLAY IT OR RETURN TO LEVEL 1.';
+  }
+
+  function showLevel2Title() {
+    if (!levelComplete || activeLevel !== 1) return;
+    level2Unlocked = true;
+    updateCompletionActions();
+    completionScreen.hidden = true;
+    level2TitleScreen.hidden = false;
+    level2StartButton.focus();
+  }
+
+  function activateCompletionProgress() {
+    if (!levelComplete) return;
+    if (activeLevel === 1) {
+      showLevel2Title();
+      return;
+    }
+    if (activeLevel === 2) showLevel3Title();
+  }
+
+  function showLevel3Title() {
+    if (!levelComplete || activeLevel !== 2 || !level3Unlocked) return;
+    completionScreen.hidden = true;
+    level3TitleScreen.hidden = false;
+    level3StartButton.focus();
+  }
+
+  function returnToLevel2Results() {
+    level3TitleScreen.hidden = true;
+    completionScreen.hidden = false;
+    completionProgressButton.focus();
+  }
+
+  function replayCompletedLevel() {
+    if (activeLevel === 1) {
+      restartLevel();
+      return;
+    }
+    loadLevel(activeLevel);
+  }
+
+  function beginLevel2() {
+    if (!level2Unlocked) return;
+    loadLevel(2);
+  }
+
+  function beginLevel3() {
+    if (!level3Unlocked) return;
+    loadLevel(3);
+  }
+
+  function returnToLevel1Results() {
+    level2TitleScreen.hidden = true;
+    completionScreen.hidden = false;
+    completionProgressButton.focus();
+  }
+
+  function refreshCollisionWalls() {
+    const levelWalls = activeLevel === 3 ? walls.concat(condenserColliders) : walls;
+    const baseWalls = gateUnlocked ? levelWalls : levelWalls.concat(gate);
+    collisionWalls = baseWalls.concat(
+      activeLevel === 2
+        ? barriers.filter((barrier) => barrier.state === 'closed').map((barrier) => barrier.collider)
+        : []
+    );
+  }
+
+  function showLockedGateFeedback() {
+    if (gateUnlocked) return;
+    if (gateFeedbackTimer > 0) return;
+    gate.lockedFlash = .55;
+    gateFeedbackTimer = 1.8;
+    updateGateHud(gateProgressLabel().replace('GATE SEALED · ', 'LOCKED · '));
+  }
+
+  function showBarrierFeedback(barrierIndex) {
+    const barrier = barriers[barrierIndex];
+    if (!barrier) return;
+    barrier.feedbackTimer = .45;
+    updateBarrierHud();
+  }
+
+  function unlockGate() {
+    if (collectedCount < droplets.length ||
+      (activeLevel === 3 && (vaporCollectedCount < vaporCollectibles.length ||
+        activatedCondenserIndices.size < activeLevelData.condensers.length ||
+        !pureElixirCollected))) return;
+    if (gateUnlocked) return;
+    gateUnlocked = true;
+    gate.openProgress = 0;
+    gate.lockedFlash = 0;
+    gateFeedbackTimer = 0;
+    refreshCollisionWalls();
+    updateGateHud('GATE OPEN · EXIT READY');
+    updateObjectiveHud();
+  }
+
+  function checkGateRequirements() {
+    if (collectedCount === droplets.length &&
+      (activeLevel !== 3 || (vaporCollectedCount === vaporCollectibles.length &&
+        activatedCondenserIndices.size === activeLevelData.condensers.length &&
+        pureElixirCollected))) {
+      unlockGate();
+    } else {
+      updateGateHud();
+      updateObjectiveHud();
+    }
+  }
+
+  function updateHeatHud() {
+    const roundedHeat = Math.round(heat);
+    if (roundedHeat === displayedHeat) return;
+    displayedHeat = roundedHeat;
+    heatValue.textContent = `${roundedHeat}%`;
+    heatFill.style.width = `${roundedHeat}%`;
+    heatTrack.setAttribute('aria-valuenow', String(roundedHeat));
+    heatMeter.classList.toggle('is-hot', roundedHeat >= 75);
+  }
+
+  function updateHeatZoneHud(heatZone) {
+    const insideHeatZone = Boolean(heatZone && !heatZone.condenser);
+    const nearCondenser = Boolean(heatZone && heatZone.condenser);
+    heatMeter.classList.toggle('is-environmental', insideHeatZone);
+    heatMeter.classList.toggle('is-condensing', nearCondenser);
+    heatZoneLabel.hidden = !insideHeatZone && !nearCondenser;
+    heatZoneLabel.textContent = nearCondenser ? 'CONDENSER COOLING' : 'HEAT ZONE';
+  }
+
+  function updateCoolantHud() {
+    const remaining = Math.max(0, coolantDrops.length - coolantCollectedCount);
+    coolantStatus.hidden = activeLevel !== 2 || coolantDrops.length === 0;
+    coolantStatus.textContent = coolantFeedbackTimer > 0
+      ? `${coolantFeedbackCooledAmount > 0 ? `COOLED -${coolantFeedbackCooledAmount}%` : 'COOLANT USED'} · ${remaining} LEFT`
+      : remaining > 0 ? `COOLANT ${remaining} LEFT` : 'COOLANT DEPLETED';
+    heatMeter.classList.toggle('is-cooled', coolantFeedbackTimer > 0 && coolantFeedbackCooledAmount > 0);
+  }
+
+  function updatePressureHud() {
+    pressureMeter.hidden = activeLevel !== 3;
+    const roundedPressure = Math.round(pressure);
+    pressureValue.textContent = `${roundedPressure}%`;
+    pressureFill.style.width = `${roundedPressure}%`;
+    pressureTrack.setAttribute('aria-valuenow', String(roundedPressure));
+    pressureMeter.classList.toggle('is-warning', pressure >= 50 && pressure < 80);
+    pressureMeter.classList.toggle('is-critical', pressure >= 80);
+    pressureStatus.textContent = pressureFeedbackTimer > 0
+      ? pressureFeedback
+      : pressure >= 80
+        ? 'HIGH PRESSURE · VENT AT A VALVE'
+        : pressure >= 50
+          ? 'PRESSURE RISING · VENT AT A VALVE'
+          : 'PRESSURE STABLE';
+  }
+
+  function updateBarrierHud() {
+    const warningIndex = barriers.findIndex((barrier) => barrier.state === 'warning');
+    const closedIndex = barriers.findIndex((barrier) => barrier.state === 'closed');
+    const activeIndex = warningIndex >= 0 ? warningIndex : closedIndex;
+    const activeBarrier = activeIndex >= 0 ? barriers[activeIndex] : null;
+    barrierStatus.hidden = activeLevel !== 2 || !activeBarrier;
+    const message = !activeBarrier ? '' : activeBarrier.state === 'warning'
+      ? activeBarrier.waitingForClear
+        ? `BARRIER ${String(activeIndex + 1).padStart(2, '0')} WAITING · MOVE CLEAR`
+        : `BARRIER ${String(activeIndex + 1).padStart(2, '0')} CLOSING IN ${Math.max(1, Math.ceil(activeBarrier.warningRemaining))}S`
+      : `BARRIER ${String(activeIndex + 1).padStart(2, '0')} CLOSED`;
+    if (barrierStatus.textContent !== message) barrierStatus.textContent = message;
+    barrierStatus.classList.toggle('is-warning', Boolean(activeBarrier && activeBarrier.state === 'warning'));
+    barrierStatus.classList.toggle('is-closed', Boolean(activeBarrier && activeBarrier.state === 'closed'));
+    barrierStatus.classList.toggle('is-impact', barriers.some((barrier) => barrier.feedbackTimer > 0));
+  }
+
+  function updateDripHud() {
+    const activeIndex = fallingDrips.findIndex((drip) => drip.state === 'warning' || drip.state === 'falling');
+    const activeDrip = activeIndex >= 0 ? fallingDrips[activeIndex] : null;
+    dripStatus.hidden = activeLevel !== 2 || !activeDrip;
+    const message = !activeDrip ? '' : activeDrip.state === 'warning'
+      ? `RESIN DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALL IN ${Math.max(1, Math.ceil(activeDrip.warningRemaining))}S`
+      : `RESIN DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALLING`;
+    if (dripStatus.textContent !== message) dripStatus.textContent = message;
+    dripStatus.classList.toggle('is-warning', Boolean(activeDrip && activeDrip.state === 'warning'));
+    dripStatus.classList.toggle('is-falling', Boolean(activeDrip && activeDrip.state === 'falling'));
+  }
+
+  function triggerGameOver() {
+    gameOver = true;
+    keys.clear();
+    heat = maxHeat;
+    updateHeatHud();
+    gameOverScreen.hidden = false;
+  }
+
+  function completeLevel() {
+    if (levelComplete || gameOver) return;
+    levelComplete = true;
+    keys.clear();
+    if (activeLevel === 2) level3Unlocked = true;
+    const dropletScore = collectedCount * 1000;
+    const vitalityScore = health * 250;
+    const resinScore = Math.max(0, 500 - resinHits * 100);
+    const heatScore = Math.round((maxHeat - heat) * 5);
+    const finalScore = dropletScore + vitalityScore + resinScore + heatScore;
+    completionScore.textContent = finalScore.toLocaleString('en-US');
+    scoreDrops.textContent = `+${dropletScore.toLocaleString('en-US')}`;
+    scoreVitals.textContent = `+${vitalityScore.toLocaleString('en-US')}`;
+    scoreHazards.textContent = `+${resinScore.toLocaleString('en-US')}`;
+    scoreHeat.textContent = `+${heatScore.toLocaleString('en-US')}`;
+    completionLevelName.textContent = `Level ${activeLevel}`;
+    completionKicker.textContent = activeLevel === 1
+      ? 'THE HOLLOW RELEASES ITS LIGHT'
+      : activeLevel === 2 ? 'THE RESIN MAZE IS CONQUERED' : 'THE VAPOR CHAMBER IS AT PEACE';
+    completionCopy.textContent = activeLevel === 1
+      ? 'Every amber droplet is secured. You found the exit flask and kept the brew from boiling over.'
+      : activeLevel === 2
+        ? 'Every resin droplet is secured. You crossed the labyrinth, opened the amber gate, and reached the exit flask.'
+        : 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.';
+    completionStatus.textContent = `LEVEL ${activeLevel} STATUS · COMPLETE`;
+    scoreHazardsLabel.textContent = activeLevel === 3 ? 'VAPOR AVOIDANCE' : 'RESIN AVOIDANCE';
+    completionHitsLabel.textContent = activeLevel === 3 ? 'VAPOR HITS' : 'RESIN HITS';
+    completionFourthDrop.hidden = droplets.length < 4;
+    completionCoolantRow.hidden = activeLevel !== 2 || coolantDrops.length === 0;
+    completionCoolantLabel.textContent = `Coolant ${coolantCollectedCount}/${coolantDrops.length}`;
+    completionVitals.textContent = `${health} / ${maxHealth}`;
+    completionHits.textContent = String(resinHits);
+    completionHeat.textContent = `${Math.round(heat)}%`;
+    completionScreen.classList.add('is-victory');
+    completionScreen.hidden = false;
+    updateCompletionActions();
+    updateObjectiveHud();
+    (activeLevel === 1 && !level2Unlocked ? completionProgressButton : completionRestartButton).focus();
+  }
+
+  function restartLevel() {
+    keys.clear();
+    player.x = checkpoint.x * width;
+    player.y = checkpoint.y * height;
+    player.vx = 0;
+    player.vy = 0;
+    for (const hazard of resinHazards) {
+      hazard.x = hazard.initialX;
+      if (hazard.initialDirection !== undefined) hazard.patrolDirection = hazard.initialDirection;
+      hazard.screenX = hazard.x * width;
+    }
+    health = maxHealth;
+    heat = 0;
+    displayedHeat = -1;
+    gravityIndex = 0;
+    movementActions = 0;
+    gravityCycleElapsed = 0;
+    gravityShiftFlash = 0;
+    displayedGravityTimer = '';
+    collectedCount = 0;
+    vaporCollectedCount = 0;
+    pureElixirSpawned = false;
+    pureElixirCollected = false;
+    pureElixirSpawnEffect = 0;
+    activatedCondenserIndices.clear();
+    condenserSequenceProgress = 0;
+    condenserActivationEffects.length = activeLevelData.condensers ? activeLevelData.condensers.length : 0;
+    condenserActivationEffects.fill(0);
+    condenserErrorEffects.length = activeLevelData.condensers ? activeLevelData.condensers.length : 0;
+    condenserErrorEffects.fill(0);
+    condenserSequenceErrorTimer = 0;
+    controlValveEffects.length = activeLevelData.controlValves ? activeLevelData.controlValves.length : 0;
+    controlValveEffects.fill(0);
+    condenserFeedback = '';
+    condenserFeedbackTimer = 0;
+    pressure = 0;
+    pressureFeedback = '';
+    pressureFeedbackTimer = 0;
+    gravityFeedback = '';
+    gravityFeedbackTimer = 0;
+    vaporFeedback = '';
+    vaporFeedbackTimer = 0;
+    nearbyCondenser = null;
+    nearbyControlValve = null;
+    resinHits = 0;
+    for (const droplet of droplets) droplet.collected = false;
+    for (const mote of vaporCollectibles) mote.collected = false;
+    for (const drop of coolantDrops) drop.collected = false;
+    coolantCollectedCount = 0;
+    coolantFeedbackCooledAmount = 0;
+    coolantFeedbackTimer = 0;
+    for (const barrier of barriers) {
+      barrier.elapsed = 0;
+      barrier.state = 'open';
+      barrier.angle = Math.PI / 2;
+      barrier.warningRemaining = 0;
+      barrier.waitingForClear = false;
+      barrier.feedbackTimer = 0;
+    }
+    for (const drip of fallingDrips) {
+      drip.elapsed = 0;
+      drip.state = 'idle';
+      drip.warningRemaining = 0;
+      drip.screenY = drip.startY * height;
+    }
+    gateUnlocked = false;
+    gate.openProgress = 0;
+    gate.lockedFlash = 0;
+    gateFeedbackTimer = 0;
+    refreshCollisionWalls();
+    pickupParticles.length = 0;
+    activeVaporStreamIndex = -1;
+    invulnerability = 1.5;
+    damageFlash = 0;
+    screenShake = 0;
+    gameOver = false;
+    levelComplete = false;
+    started = true;
+    updateHealthHud();
+    updateHeatHud();
+    updatePressureHud();
+    updateHeatZoneHud(null);
+    updateCoolantHud();
+    updateGravityHud();
+    updatePureElixirHud();
+    updateBarrierHud();
+    updateDripHud();
+    updateGateHud();
+    updateObjectiveHud();
+    updateVaporHud();
+    updateCondenserHud();
+    collectibleValue.textContent = `0 / ${droplets.length}`;
+    gameOverScreen.hidden = true;
+    completionScreen.classList.remove('is-victory');
+    completionScreen.hidden = true;
+    level2TitleScreen.hidden = true;
+    level3TitleScreen.hidden = true;
+    updateCompletionActions();
+  }
+
+  function loadLevel(levelNumber) {
+    const levelData = levelDefinitions[levelNumber];
+    if (!levelData) throw new RangeError(`Unknown Amber Alembic level: ${levelNumber}`);
+    if (levelNumber === 2 && !level2Unlocked) {
+      level2Message.textContent = 'Complete Level 1 to unlock the Resin Labyrinth.';
+      return;
+    }
+    if (levelNumber === 3 && !level3Unlocked) {
+      level2Message.textContent = 'Complete the Resin Labyrinth to unlock Vapor Condensation.';
+      return;
+    }
+
+    activeLevel = levelNumber;
+    activeLevelData = levelData;
+    checkpoint.x = levelData.start.x;
+    checkpoint.y = levelData.start.y;
+    droplets.splice(0, droplets.length, ...levelData.droplets.map((droplet) => ({ ...droplet, collected: false })));
+    vaporCollectibles = (levelData.vaporCollectibles || []).map((mote) => ({ ...mote, collected: false }));
+    coolantDrops = (levelData.coolantDrops || []).map((drop) => ({ ...drop, collected: false }));
+    coolantCollectedCount = 0;
+    barriers = (levelData.barriers || []).map((barrier) => ({
+      ...barrier,
+      elapsed: 0,
+      state: 'open',
+      angle: Math.PI / 2,
+      warningRemaining: 0,
+      waitingForClear: false,
+      feedbackTimer: 0,
+      collider: { x: 0, y: 0, width: 0, height: 0 }
+    }));
+    fallingDrips = (levelData.fallingDrips || []).map((drip) => ({
+      ...drip,
+      elapsed: 0,
+      state: 'idle',
+      warningRemaining: 0,
+      screenX: 0,
+      screenY: 0,
+      radiusX: 0,
+      radiusY: 0
+    }));
+    resinHazards.splice(0, resinHazards.length, ...levelData.hazards.map((hazard) => ({
+      ...hazard,
+      initialX: hazard.x,
+      initialDirection: hazard.patrolDirection
+    })));
+    pathRoutes = levelData.routes;
+    player.x = 0;
+    player.y = 0;
+    player.vx = 0;
+    player.vy = 0;
+    gateUnlocked = false;
+    gate.openProgress = 0;
+    gate.lockedFlash = 0;
+    resize();
+    updateLevelHud();
+    restartLevel();
+    startScreen.classList.add('is-hidden');
+    level2TitleScreen.hidden = true;
+    level3TitleScreen.hidden = true;
+  }
+
+  function drawResinHazards(time) {
+    for (const hazard of resinHazards) {
+      const labyrinth = activeLevel === 2;
+      const pulse = .94 + .06 * Math.sin(time * 2.5 + hazard.phase);
+      const x = hazard.screenX;
+      const y = hazard.screenY;
+      const radiusX = width * .055 * pulse;
+      const radiusY = height * .032 * pulse;
+      if (activeLevel === 3) {
+        const ventGlow = context.createRadialGradient(x, y, 1, x, y, radiusX * 1.8);
+        ventGlow.addColorStop(0, 'rgba(153, 248, 255, .36)');
+        ventGlow.addColorStop(.52, 'rgba(65, 192, 216, .2)');
+        ventGlow.addColorStop(1, 'rgba(48, 150, 177, 0)');
+        context.fillStyle = ventGlow;
+        context.fillRect(x - radiusX * 2, y - radiusY * 2, radiusX * 4, radiusY * 4);
+        context.save();
+        context.fillStyle = 'rgba(42, 137, 157, .68)';
+        context.fillRect(x - 7, y + radiusY * .38, 14, 4);
+        context.strokeStyle = 'rgba(177, 247, 255, .78)';
+        context.lineWidth = 1.5;
+        for (let plume = 0; plume < 3; plume += 1) {
+          const progress = (time * .45 + plume / 3 + hazard.phase) % 1;
+          const plumeX = x + Math.sin(time * 2.1 + plume + hazard.phase) * radiusX * .24;
+          const plumeY = y + radiusY * .32 - progress * radiusY * 1.5;
+          context.globalAlpha = (1 - progress) * (.35 + pulse * .32);
+          context.beginPath();
+          context.ellipse(plumeX, plumeY, 2 + progress * 4, 4 + progress * 5, 0, 0, Math.PI * 2);
+          context.stroke();
+        }
+        context.restore();
+        continue;
+      }
+      if (labyrinth && hazard.patrolMin !== undefined) {
+        context.save();
+        context.strokeStyle = 'rgba(255, 174, 133, .2)';
+        context.fillStyle = 'rgba(255, 196, 151, .48)';
+        context.lineWidth = 1;
+        context.setLineDash([2, 5]);
+        context.beginPath();
+        context.moveTo(hazard.patrolMin * width, y);
+        context.lineTo(hazard.patrolMax * width, y);
+        context.stroke();
+        context.setLineDash([]);
+        for (const endpoint of [hazard.patrolMin, hazard.patrolMax]) {
+          context.beginPath();
+          context.arc(endpoint * width, y, 2, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+      }
+      const glow = context.createRadialGradient(x, y, 1, x, y, radiusX * 1.8);
+      glow.addColorStop(0, labyrinth ? 'rgba(255, 103, 58, .42)' : 'rgba(255, 129, 36, .34)');
+      glow.addColorStop(.55, labyrinth ? 'rgba(184, 45, 37, .2)' : 'rgba(215, 83, 24, .16)');
+      glow.addColorStop(1, 'rgba(193, 72, 22, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - radiusX * 2, y - radiusY * 2, radiusX * 4, radiusY * 4);
+
+      context.beginPath();
+      const points = 24;
+      for (let i = 0; i <= points; i += 1) {
+        const angle = (i / points) * Math.PI * 2;
+        const ripple = 1 + .07 * Math.sin(angle * 3 + time * 2 + hazard.phase);
+        const px = x + Math.cos(angle) * radiusX * ripple;
+        const py = y + Math.sin(angle) * radiusY * ripple;
+        if (i === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      }
+      context.closePath();
+      const resin = context.createLinearGradient(x, y - radiusY, x, y + radiusY);
+      resin.addColorStop(0, labyrinth ? 'rgba(255, 153, 94, .9)' : 'rgba(255, 174, 66, .86)');
+      resin.addColorStop(.38, labyrinth ? 'rgba(209, 66, 45, .92)' : 'rgba(226, 105, 30, .88)');
+      resin.addColorStop(1, labyrinth ? 'rgba(92, 28, 35, .97)' : 'rgba(117, 43, 22, .94)');
+      context.fillStyle = resin;
+      context.fill();
+      context.strokeStyle = labyrinth ? 'rgba(255, 157, 111, .86)' : 'rgba(255, 194, 91, .75)';
+      context.lineWidth = 1.2;
+      context.stroke();
+
+      context.save();
+      context.globalAlpha = .4 + .25 * Math.sin(time * 4 + hazard.phase);
+      context.strokeStyle = 'rgba(255, 215, 134, .72)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.ellipse(x - radiusX * .12, y - radiusY * .12, radiusX * .48, radiusY * .38, -.12, .15, Math.PI * .83);
+      context.stroke();
+      context.restore();
+    }
+  }
+
+  function drawFallingDrips(time) {
+    if (activeLevel !== 2) return;
+    for (const drip of fallingDrips) {
+      const top = drip.startY * height;
+      const bottom = drip.endY * height;
+      const x = drip.screenX;
+      if (drip.state === 'warning') {
+        const pulse = .5 + .5 * Math.sin(time * 10);
+        context.save();
+        context.globalAlpha = .35 + pulse * .55;
+        context.strokeStyle = '#ffae70';
+        context.lineWidth = 2;
+        context.setLineDash([3, 6]);
+        context.beginPath();
+        context.moveTo(x, top);
+        context.lineTo(x, bottom);
+        context.stroke();
+        context.setLineDash([]);
+        context.strokeStyle = '#ffd18a';
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.ellipse(x, bottom, 11 + pulse * 4, 4 + pulse * 2, 0, 0, Math.PI * 2);
+        context.stroke();
+        context.fillStyle = '#ffe0a2';
+        context.font = 'bold 11px monospace';
+        context.textAlign = 'center';
+        context.fillText('!', x, top - 7);
+        context.restore();
+        continue;
+      }
+
+      context.save();
+      context.globalAlpha = drip.state === 'falling' ? .9 : .48;
+      context.shadowColor = 'rgba(255, 112, 62, .75)';
+      context.shadowBlur = drip.state === 'falling' ? 12 : 5;
+      if (drip.state === 'falling') {
+        const tailTop = Math.max(top, drip.screenY - 26);
+        const trail = context.createLinearGradient(x, tailTop, x, drip.screenY);
+        trail.addColorStop(0, 'rgba(255, 116, 68, 0)');
+        trail.addColorStop(1, 'rgba(255, 138, 82, .72)');
+        context.fillStyle = trail;
+        context.fillRect(x - 2, tailTop, 4, Math.max(1, drip.screenY - tailTop));
+      }
+      const resin = context.createRadialGradient(x - 3, drip.screenY - 4, 1, x, drip.screenY, drip.radiusY);
+      resin.addColorStop(0, '#ffe4ad');
+      resin.addColorStop(.42, '#f0804e');
+      resin.addColorStop(1, '#922f2b');
+      context.fillStyle = resin;
+      context.beginPath();
+      if (drip.state === 'falling') {
+        context.ellipse(x, drip.screenY, drip.radiusX, drip.radiusY, Math.sin(time * 14) * .08, 0, Math.PI * 2);
+      } else {
+        context.ellipse(x, top, drip.radiusX * .7, drip.radiusY * .6, 0, 0, Math.PI * 2);
+      }
+      context.fill();
+      context.restore();
+    }
+  }
+
+  const keys = new Set();
+  const movementKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+  const playerHalfWidth = 8;
+  const playerHalfHeight = 13;
+  const gravityDirections = [
+    { x: 0, y: 1, label: '↓ DOWN' },
+    { x: -1, y: 0, label: '← LEFT' },
+    { x: 0, y: -1, label: '↑ UP' },
+    { x: 1, y: 0, label: '→ RIGHT' }
+  ];
+  const player = { x: 0, y: 0, vx: 0, vy: 0 };
+  const motes = [];
+  const levelDefinitions = {
+    1: {
+      name: 'Amber Cavern',
+      location: 'THE HOLLOW',
+      palette: {
+        top: '#211514',
+        middle: '#39251d',
+        bottom: '#1a1110',
+        glow: 'rgba(177, 91, 42, .39)',
+        glowMid: 'rgba(118, 61, 37, .22)'
+      },
+      start: { x: .5, y: .61 },
+      gate: { x: .90, y: .32, width: .08, height: .20 },
+      exit: { x: .955, y: .43 },
+      walls: [
+        [.12, .42, .30, .04],
+        [.38, .26, .035, .20],
+        [.63, .26, .22, .04],
+        [.77, .30, .035, .18],
+        [.44, .50, .03, .04],
+        [.59, .50, .09, .04],
+        [.42, .50, .035, .23],
+        [.60, .70, .16, .04],
+        [.90, .52, .035, .26],
+        [.58, .82, .22, .03],
+        [.66, .32, .025, .17]
+      ],
+      droplets: [
+        { x: .29, y: .52, phase: .4 },
+        { x: .72, y: .43, phase: 2.2 },
+        { x: .52, y: .31, phase: 4.1 }
+      ],
+      hazards: [
+        { x: .18, y: .64, phase: .7 },
+        { x: .60, y: .39, phase: 2.5 },
+        { x: .73, y: .61, phase: 4.3 }
+      ],
+      routes: [
+        [[.5, .63], [.5, .78], [.08, .78], [.08, .52], [.29, .52]],
+        [[.5, .63], [.5, .78], [.85, .78], [.85, .53], [.72, .53], [.72, .43]],
+        [[.72, .43], [.72, .53], [.85, .53], [.85, .78], [.525, .78], [.525, .31], [.52, .31]]
+      ]
+    },
+    2: {
+      name: 'Resin Labyrinth',
+      location: 'RESIN LABYRINTH',
+      palette: {
+        top: '#1b1217',
+        middle: '#38201f',
+        bottom: '#130e13',
+        glow: 'rgba(185, 73, 52, .38)',
+        glowMid: 'rgba(119, 43, 42, .23)'
+      },
+      start: { x: .5, y: .72 },
+      gate: { x: .90, y: .28, width: .08, height: .20 },
+      exit: { x: .955, y: .37 },
+      walls: [
+        [.12, .34, .28, .035],
+        [.12, .34, .035, .25],
+        [.24, .34, .035, .17],
+        [.24, .50, .25, .035],
+        [.46, .34, .035, .16],
+        [.49, .34, .23, .035],
+        [.68, .34, .035, .24],
+        [.36, .65, .32, .035],
+        [.36, .54, .035, .11],
+        [.72, .59, .16, .035],
+        [.82, .36, .035, .23],
+        [.56, .70, .035, .12],
+        [.16, .76, .23, .035],
+        [.16, .63, .035, .13],
+        [.46, .80, .18, .035],
+        [.90, .48, .035, .28],
+        [.51, .49, .09, .03],
+        [.72, .78, .11, .03]
+      ],
+      droplets: [
+        { x: .29, y: .70, phase: .2 },
+        { x: .34, y: .27, phase: 1.6 },
+        { x: .58, y: .55, phase: 3.1 },
+        { x: .76, y: .70, phase: 4.8 }
+      ],
+      coolantDrops: [
+        { x: .40, y: .72, phase: .8 },
+        { x: .70, y: .66, phase: 2.7 }
+      ],
+      barriers: [
+        { x: .43, y: .80, length: .06, thickness: .012, openDuration: 4.5, warningDuration: 1.25, closedDuration: 2.25, phaseOffset: 0 },
+        { x: .70, y: .635, length: .04, thickness: .012, openDuration: 4.5, warningDuration: 1.25, closedDuration: 2.25, phaseOffset: 3 }
+      ],
+      fallingDrips: [
+        { x: .30, startY: .56, endY: .735, cycleDuration: 9.6, warningDuration: 1.5, fallDuration: .75, phaseOffset: 7.2 },
+        { x: .43, startY: .56, endY: .63, cycleDuration: 9.6, warningDuration: 1.5, fallDuration: .75, phaseOffset: 4.8 },
+        { x: .79, startY: .65, endY: .75, cycleDuration: 9.6, warningDuration: 1.5, fallDuration: .75, phaseOffset: 2.4 }
+      ],
+      gravityFields: [
+        { x: .205, y: .56, width: .145, height: .17, strength: 300 },
+        { x: .735, y: .65, width: .075, height: .10, strength: 300 }
+      ],
+      heatZones: [
+        { x: .205, y: .56, width: .145, height: .08, heatRate: 18, phase: .4 },
+        { x: .82, y: .65, width: .06, height: .10, heatRate: 18, phase: 2.1 }
+      ],
+      heatSafeRoutes: [
+        [[.5, .72], [.4, .72], [.29, .72], [.29, .70]],
+        [[.58, .55], [.65, .55], [.65, .61], [.70, .61], [.70, .66], [.76, .66], [.76, .70]]
+      ],
+      hazards: [
+        { x: .47, y: .59, phase: .6, patrolMin: .43, patrolMax: .52, patrolSpeed: .055, patrolDirection: 1 },
+        { x: .35, y: .44, phase: 1.7, patrolMin: .31, patrolMax: .425, patrolSpeed: .055, patrolDirection: -1 },
+        { x: .58, y: .44, phase: 2.9, patrolMin: .525, patrolMax: .65, patrolSpeed: .055, patrolDirection: 1 },
+        { x: .76, y: .52, phase: 4.1, patrolMin: .75, patrolMax: .785, patrolSpeed: .04, patrolDirection: -1 },
+        { x: .66, y: .73, phase: 5.2, patrolMin: .63, patrolMax: .685, patrolSpeed: .045, patrolDirection: 1 }
+      ],
+      routes: [
+        [[.5, .72], [.5, .73], [.29, .73], [.29, .70]],
+        [[.5, .72], [.43, .72], [.43, .28], [.34, .27]],
+        [[.5, .72], [.43, .72], [.43, .87], [.70, .87], [.70, .62], [.58, .62], [.58, .55]],
+        [[.58, .55], [.65, .55], [.65, .61], [.70, .61], [.70, .66], [.76, .66], [.76, .70]]
+      ]
+    },
+    3: {
+      name: 'Vapor Condensation',
+      location: 'VAPOR CHAMBER',
+      palette: {
+        top: '#102129',
+        middle: '#1d3b43',
+        bottom: '#0d181d',
+        glow: 'rgba(80, 196, 218, .38)',
+        glowMid: 'rgba(54, 137, 159, .24)'
+      },
+      start: { x: .18, y: .73 },
+      gate: { x: .90, y: .28, width: .08, height: .20 },
+      exit: { x: .955, y: .38 },
+      walls: [
+        [.12, .35, .25, .035],
+        [.12, .35, .035, .25],
+        [.27, .35, .035, .16],
+        [.30, .49, .25, .035],
+        [.53, .34, .035, .15],
+        [.66, .34, .18, .035],
+        [.75, .37, .035, .19],
+        [.39, .65, .035, .17],
+        [.42, .65, .19, .035],
+        [.63, .65, .035, .17],
+        [.66, .53, .18, .035],
+        [.84, .53, .035, .19],
+        [.12, .82, .23, .035],
+        [.12, .64, .035, .18],
+        [.90, .48, .035, .27],
+        [.45, .84, .16, .03],
+        [.47, .54, .08, .025]
+      ],
+      droplets: [
+        { x: .22, y: .56, phase: .3 },
+        { x: .42, y: .29, phase: 1.7 },
+        { x: .65, y: .44, phase: 3.2 },
+        { x: .79, y: .69, phase: 4.9 }
+      ],
+      vaporCollectibles: [
+        { x: .19, y: .65, phase: .8, gravityIndex: 1 },
+        { x: .48, y: .24, phase: 2.3, gravityIndex: 2 },
+        { x: .56, y: .60, phase: 4.1, gravityIndex: 3 },
+        { x: .77, y: .64, phase: 5.4, gravityIndex: 0 }
+      ],
+      condensers: [
+        { x: .26, y: .77, width: .062, height: .105, coolingRadius: .17, coolingBonus: 14, phase: .5, gravityIndex: 1 },
+        { x: .69, y: .77, width: .062, height: .105, coolingRadius: .17, coolingBonus: 14, phase: 2.4, gravityIndex: 3 },
+        { x: .49, y: .79, width: .062, height: .105, coolingRadius: .17, coolingBonus: 14, phase: 4.1, gravityIndex: 2 }
+      ],
+      condenserSequence: [0, 2, 1],
+      pureElixir: { x: .58, y: .76, phase: 1.8 },
+      controlValves: [
+        { x: .37, y: .76, phase: .8 },
+        { x: .78, y: .76, phase: 3.2 }
+      ],
+      gravityFields: [
+        { x: .145, y: .59, width: .12, height: .12, strength: 1450, gravityIndex: 1 },
+        { x: .43, y: .21, width: .11, height: .13, strength: 1450, gravityIndex: 2 },
+        { x: .52, y: .56, width: .10, height: .09, strength: 1450, gravityIndex: 3 },
+        { x: .74, y: .59, width: .09, height: .10, strength: 1450, gravityIndex: 0 },
+        { x: .21, y: .71, width: .10, height: .10, strength: 1600, gravityIndex: 1 },
+        { x: .65, y: .71, width: .09, height: .11, strength: 1600, gravityIndex: 3 },
+        { x: .45, y: .70, width: .09, height: .13, strength: 1600, gravityIndex: 2 }
+      ],
+      vaporStreams: [
+        { x: .30, y: .555, width: .15, height: .085, directionX: 1, directionY: 0, strength: 240, particleCount: 14, speed: .48, phase: .2 },
+        { x: .49, y: .355, width: .09, height: .18, directionX: 0, directionY: -1, strength: 230, particleCount: 12, speed: .42, phase: 1.4 },
+        { x: .67, y: .55, width: .115, height: .095, directionX: 1, directionY: 0, strength: 220, particleCount: 14, speed: .5, phase: 2.7 }
+      ],
+      hazards: [
+        { x: .46, y: .61, phase: .8 },
+        { x: .36, y: .28, phase: 2.2 },
+        { x: .71, y: .47, phase: 3.7 },
+        { x: .82, y: .44, phase: 5.1 }
+      ],
+      routes: [
+        [[.18, .73], [.18, .57], [.22, .56]],
+        [[.18, .73], [.18, .60], [.30, .60], [.58, .60], [.58, .29], [.42, .29]],
+        [[.42, .29], [.64, .29], [.64, .44]],
+        [[.64, .44], [.64, .60], [.79, .60], [.77, .64]],
+        [[.79, .69], [.79, .80], [.88, .80], [.95, .80], [.95, .48], [.955, .38]]
+      ]
+    }
+  };
+  let activeLevel = 1;
+  let activeLevelData = levelDefinitions[activeLevel];
+  const droplets = activeLevelData.droplets.map((droplet) => ({ ...droplet, collected: false }));
+  let vaporCollectibles = (activeLevelData.vaporCollectibles || []).map((mote) => ({ ...mote, collected: false }));
+  let coolantDrops = (activeLevelData.coolantDrops || []).map((drop) => ({ ...drop, collected: false }));
+  let barriers = (activeLevelData.barriers || []).map((barrier) => ({
+    ...barrier,
+    elapsed: 0,
+    state: 'open',
+    angle: Math.PI / 2,
+    warningRemaining: 0,
+    waitingForClear: false,
+    feedbackTimer: 0,
+    collider: { x: 0, y: 0, width: 0, height: 0 }
+  }));
+  let fallingDrips = (activeLevelData.fallingDrips || []).map((drip) => ({
+    ...drip,
+    elapsed: 0,
+    state: 'idle',
+    warningRemaining: 0,
+    screenX: 0,
+    screenY: 0,
+    radiusX: 0,
+    radiusY: 0
+  }));
+  const resinHazards = activeLevelData.hazards.map((hazard) => ({
+    ...hazard,
+    initialX: hazard.x,
+    initialDirection: hazard.patrolDirection
+  }));
+  const checkpoint = { ...activeLevelData.start };
+  const gate = { x: 0, y: 0, width: 0, height: 0, openProgress: 0, lockedFlash: 0 };
+  const exitFlask = { ...activeLevelData.exit, screenX: 0, screenY: 0, radius: 14, phase: 1.7 };
+  let pathRoutes = activeLevelData.routes;
+  const pickupParticles = [];
+  let activeVaporStreamIndex = -1;
+  let vaporCollectedCount = 0;
+  const activatedCondenserIndices = new Set();
+  const condenserActivationEffects = [];
+  const condenserErrorEffects = [];
+  let condenserSequenceProgress = 0;
+  let condenserSequenceErrorTimer = 0;
+  let pureElixirSpawned = false;
+  let pureElixirCollected = false;
+  let pureElixirSpawnEffect = 0;
+  const controlValveEffects = [];
+  let condenserFeedback = '';
+  let condenserFeedbackTimer = 0;
+  let pressure = 0;
+  let pressureFeedback = '';
+  let pressureFeedbackTimer = 0;
+  let vaporFeedback = '';
+  let vaporFeedbackTimer = 0;
+  let gravityFeedback = '';
+  let gravityFeedbackTimer = 0;
+  let nearbyCondenser = null;
+  let nearbyControlValve = null;
+  const condenserPressureIncrease = 50;
+  const controlValvePressureRelease = 35;
+  const maxHealth = 3;
+  const maxHeat = 100;
+  const coolantCoolingAmount = 25;
+  const heatGainPerSecond = 8;
+  const heatCoolPerSecond = 15;
+  const gravityShiftInterval = 3.2;
+  let width = 0;
+  let height = 0;
+  let pixelRatio = 1;
+  let started = false;
+  let lastTime = 0;
+  let elapsed = 0;
+  let collectedCount = 0;
+  let coolantCollectedCount = 0;
+  let coolantFeedbackCooledAmount = 0;
+  let coolantFeedbackTimer = 0;
+  let health = maxHealth;
+  let heat = 0;
+  let displayedHeat = -1;
+  let gravityIndex = 0;
+  let gravityCycleElapsed = 0;
+  let gravityShiftFlash = 0;
+  let displayedGravityTimer = '';
+  let movementActions = 0;
+  let invulnerability = 0;
+  let damageFlash = 0;
+  let screenShake = 0;
+  let gameOver = false;
+  let levelComplete = false;
+  let level2Unlocked = false;
+  let level3Unlocked = false;
+  let resinHits = 0;
+  let gateUnlocked = false;
+  let gateFeedbackTimer = 0;
+  let audioContext = null;
+  let walls = [];
+  let collisionWalls = [];
+  let condenserColliders = [];
+  let stones = [];
+  let stalactites = [];
+  let stalagmites = [];
+  const vaporParticles = [];
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const random = (seed) => {
+    let value = seed;
+    return () => {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  };
+
+  function resize() {
+    const bounds = canvas.getBoundingClientRect();
+    width = bounds.width;
+    height = bounds.height;
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    walls = activeLevelData.walls.map(([x, y, wallWidth, wallHeight], index) => ({
+      x: x * width,
+      y: y * height,
+      width: wallWidth * width,
+      height: wallHeight * height,
+      seed: index * 17 + 3
+    }));
+    condenserColliders = (activeLevelData.condensers || []).map((condenser, index) => ({
+      x: (condenser.x - condenser.width / 2) * width,
+      y: (condenser.y - condenser.height) * height,
+      width: condenser.width * width,
+      height: condenser.height * height,
+      condenserIndex: index
+    }));
+    gate.x = width * activeLevelData.gate.x;
+    gate.y = height * activeLevelData.gate.y;
+    gate.width = width * activeLevelData.gate.width;
+    gate.height = height * activeLevelData.gate.height;
+    for (const barrier of barriers) {
+      const centerX = barrier.x * width;
+      const centerY = barrier.y * height;
+      const barrierWidth = barrier.length * width;
+      const barrierHeight = barrier.thickness * height;
+      barrier.screenX = centerX;
+      barrier.screenY = centerY;
+      barrier.collider.x = centerX - barrierWidth / 2;
+      barrier.collider.y = centerY - barrierHeight / 2;
+      barrier.collider.width = barrierWidth;
+      barrier.collider.height = barrierHeight;
+      barrier.collider.barrierIndex = barriers.indexOf(barrier);
+    }
+    for (const drip of fallingDrips) {
+      drip.screenX = drip.x * width;
+      drip.screenY = drip.startY * height;
+      drip.radiusX = Math.max(8, width * .012);
+      drip.radiusY = Math.max(10, height * .018);
+    }
+    exitFlask.x = activeLevelData.exit.x;
+    exitFlask.y = activeLevelData.exit.y;
+    exitFlask.screenX = exitFlask.x * width;
+    exitFlask.screenY = exitFlask.y * height;
+    exitFlask.radius = Math.max(9, Math.min(14, width * .035));
+    refreshCollisionWalls();
+    for (const droplet of droplets) {
+      droplet.screenX = droplet.x * width;
+      droplet.screenY = droplet.y * height;
+    }
+    for (const mote of vaporCollectibles) {
+      mote.screenX = mote.x * width;
+      mote.screenY = mote.y * height;
+    }
+    for (const drop of coolantDrops) {
+      drop.screenX = drop.x * width;
+      drop.screenY = drop.y * height;
+    }
+    for (const hazard of resinHazards) {
+      hazard.screenX = hazard.x * width;
+      hazard.screenY = hazard.y * height;
+      hazard.radiusX = Math.max(10, width * .03);
+      hazard.radiusY = Math.max(8, height * .022);
+    }
+
+    if (player.x === 0 && player.y === 0) {
+      player.x = width * checkpoint.x;
+      player.y = height * checkpoint.y;
+    } else {
+      player.x = clamp(player.x, playerHalfWidth + 1, width - playerHalfWidth - 1);
+      player.y = clamp(player.y, height * 0.25 + playerHalfHeight, height - playerHalfHeight - 33);
+    }
+    resolvePlayerOverlaps();
+
+    const rng = random(742);
+    stones = Array.from({ length: Math.ceil(width / 15) }, () => ({
+      x: rng() * width,
+      y: rng() * height,
+      radius: 1 + rng() * 3,
+      alpha: .025 + rng() * .07,
+      tone: rng() > .5 ? 210 : 23
+    }));
+    stalactites = Array.from({ length: Math.ceil(width / 105) + 1 }, (_, index) => ({
+      x: index * 105 + rng() * 50 - 20,
+      width: 17 + rng() * 34,
+      depth: height * (.08 + rng() * .12),
+      seed: rng()
+    }));
+    stalagmites = Array.from({ length: Math.ceil(width / 125) + 1 }, (_, index) => ({
+      x: index * 125 + rng() * 58 - 25,
+      width: 23 + rng() * 38,
+      depth: height * (.08 + rng() * .13),
+      seed: rng()
+    }));
+    motes.length = 0;
+    for (let i = 0; i < 48; i += 1) {
+      motes.push({
+        x: rng() * width,
+        y: rng() * height,
+        size: .7 + rng() * 1.7,
+        drift: .12 + rng() * .42,
+        phase: rng() * Math.PI * 2,
+        warmth: rng() > .35
+      });
+    }
+    vaporParticles.length = 0;
+    for (let condenserIndex = 0; condenserIndex < (activeLevelData.condensers || []).length; condenserIndex += 1) {
+      for (let particleIndex = 0; particleIndex < 12; particleIndex += 1) {
+        vaporParticles.push({
+          condenserIndex,
+          phase: rng() * 12,
+          speed: 14 + rng() * 15,
+          spread: .014 + rng() * .02,
+          size: 2 + rng() * 4
+        });
+      }
+    }
+  }
+
+  function updateHealthHud() {
+    healthPips.forEach((pip, index) => pip.classList.toggle('is-lost', index >= health));
+    healthValue.setAttribute('aria-label', `${health} of ${maxHealth} vitality`);
+  }
+
+  function damagePlayer(hazard, checkpointRecovery = false) {
+    if (invulnerability > 0) return;
+
+    resinHits += 1;
+    updateObjectiveHud();
+    health -= 1;
+    updateHealthHud();
+    damageFlash = .42;
+    screenShake = .24;
+    invulnerability = 1.35;
+
+    let directionX = player.x - hazard.screenX;
+    let directionY = player.y - hazard.screenY;
+    const distance = Math.hypot(directionX, directionY) || 1;
+    directionX /= distance;
+    directionY /= distance;
+    player.vx = directionX * 145;
+    player.vy = directionY * 145;
+
+    if (health === 0 || checkpointRecovery) {
+      player.x = checkpoint.x * width;
+      player.y = checkpoint.y * height;
+      player.vx = 0;
+      player.vy = 0;
+      if (health === 0) {
+        health = maxHealth;
+        updateHealthHud();
+      }
+      invulnerability = 2;
+      damageFlash = .62;
+      screenShake = .38;
+      spawnPickupBurst(player.x, player.y);
+    } else {
+      resolvePlayerOverlaps();
+    }
+  }
+
+  function checkResinCollisions() {
+    if (invulnerability > 0) return;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 18;
+    const playerBottom = player.y + 18;
+
+    for (const hazard of resinHazards) {
+      const closestX = clamp(hazard.screenX, playerLeft, playerRight);
+      const closestY = clamp(hazard.screenY, playerTop, playerBottom);
+      const distanceX = (closestX - hazard.screenX) / hazard.radiusX;
+      const distanceY = (closestY - hazard.screenY) / hazard.radiusY;
+      if (distanceX * distanceX + distanceY * distanceY <= 1) {
+        damagePlayer(hazard);
+        return;
+      }
+    }
+  }
+
+  function checkFallingDripCollisions() {
+    if (activeLevel !== 2 || invulnerability > 0) return;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+
+    for (const drip of fallingDrips) {
+      if (drip.state !== 'falling') continue;
+      const closestX = clamp(drip.screenX, playerLeft, playerRight);
+      const closestY = clamp(drip.screenY, playerTop, playerBottom);
+      const distanceX = (closestX - drip.screenX) / drip.radiusX;
+      const distanceY = (closestY - drip.screenY) / drip.radiusY;
+      if (distanceX * distanceX + distanceY * distanceY <= 1) {
+        damagePlayer(drip, true);
+        return;
+      }
+    }
+  }
+
+  function updateResinHazards(delta) {
+    if (activeLevel !== 2) return;
+    for (const hazard of resinHazards) {
+      if (hazard.patrolMin === undefined) continue;
+      const nextX = hazard.x + hazard.patrolDirection * hazard.patrolSpeed * delta;
+      if (nextX <= hazard.patrolMin) {
+        hazard.x = hazard.patrolMin;
+        hazard.patrolDirection = 1;
+      } else if (nextX >= hazard.patrolMax) {
+        hazard.x = hazard.patrolMax;
+        hazard.patrolDirection = -1;
+      } else {
+        hazard.x = nextX;
+      }
+      hazard.screenX = hazard.x * width;
+    }
+  }
+
+  function updateFallingDrips(delta) {
+    if (activeLevel !== 2) return;
+    for (const drip of fallingDrips) {
+      drip.elapsed += delta;
+      const phase = (drip.elapsed + drip.phaseOffset) % drip.cycleDuration;
+      if (phase < drip.warningDuration) {
+        drip.state = 'warning';
+        drip.warningRemaining = drip.warningDuration - phase;
+        drip.screenY = drip.startY * height;
+      } else if (phase < drip.warningDuration + drip.fallDuration) {
+        drip.state = 'falling';
+        drip.warningRemaining = 0;
+        const progress = (phase - drip.warningDuration) / drip.fallDuration;
+        drip.screenY = (drip.startY + (drip.endY - drip.startY) * progress) * height;
+      } else {
+        drip.state = 'idle';
+        drip.warningRemaining = 0;
+        drip.screenY = drip.startY * height;
+      }
+    }
+    updateDripHud();
+  }
+
+  function updateBarriers(delta) {
+    if (activeLevel !== 2 || barriers.length === 0) return;
+    let collisionChanged = false;
+    for (const barrier of barriers) {
+      barrier.elapsed += delta;
+      barrier.feedbackTimer = Math.max(0, barrier.feedbackTimer - delta);
+      const cycleDuration = barrier.openDuration + barrier.warningDuration + barrier.closedDuration;
+      const cycleTime = (barrier.elapsed + barrier.phaseOffset) % cycleDuration;
+      let nextState;
+      let nextAngle;
+      barrier.waitingForClear = false;
+
+      if (cycleTime < barrier.openDuration) {
+        nextState = 'open';
+        nextAngle = Math.PI / 2 * clamp(cycleTime / .5, 0, 1);
+        barrier.warningRemaining = 0;
+      } else if (cycleTime < barrier.openDuration + barrier.warningDuration) {
+        nextState = 'warning';
+        const warningElapsed = cycleTime - barrier.openDuration;
+        barrier.warningRemaining = barrier.warningDuration - warningElapsed;
+        nextAngle = Math.PI / 2 * (1 - warningElapsed / barrier.warningDuration);
+        if (overlapsWall(player.x, player.y, barrier.collider)) {
+          nextAngle = Math.PI / 2;
+          barrier.waitingForClear = true;
+        }
+      } else if (overlapsWall(player.x, player.y, barrier.collider)) {
+        nextState = 'warning';
+        nextAngle = Math.PI / 2;
+        barrier.warningRemaining = 0;
+        barrier.waitingForClear = true;
+      } else {
+        nextState = 'closed';
+        nextAngle = 0;
+        barrier.warningRemaining = 0;
+      }
+
+      if ((barrier.state === 'closed') !== (nextState === 'closed')) collisionChanged = true;
+      barrier.state = nextState;
+      barrier.angle = nextAngle;
+    }
+
+    if (collisionChanged) refreshCollisionWalls();
+    updateBarrierHud();
+  }
+
+  function drawCavern(time) {
+    context.save();
+    if (screenShake > 0) {
+      const shake = screenShake * 8;
+      context.translate(Math.sin(time * 73) * shake, Math.cos(time * 61) * shake);
+    }
+    const palette = activeLevelData.palette;
+    const background = context.createLinearGradient(0, 0, 0, height);
+    background.addColorStop(0, palette.top);
+    background.addColorStop(.42, palette.middle);
+    background.addColorStop(1, palette.bottom);
+    context.fillStyle = background;
+    context.fillRect(-10, -10, width + 20, height + 20);
+
+    const distantGlow = context.createRadialGradient(width * .51, height * .54, 8, width * .51, height * .54, width * .69);
+    distantGlow.addColorStop(0, palette.glow);
+    distantGlow.addColorStop(.35, palette.glowMid);
+    distantGlow.addColorStop(1, 'rgba(25, 15, 14, 0)');
+    context.fillStyle = distantGlow;
+    context.fillRect(0, 0, width, height);
+
+    drawWallBands();
+    drawStoneGrain();
+    drawFormations(stalactites, true);
+    drawFormations(stalagmites, false);
+    drawPathIndicators(time);
+    drawHeatSafeRoutes(time);
+    drawGravityFields(time);
+    drawVaporStreams(time);
+    drawHeatZones(time);
+    drawStoneWalls();
+    drawControlValves(time);
+    drawCondenserMachines(time);
+    drawVaporParticles(time);
+    drawBarriers(time);
+    drawExitFlask(time);
+    drawAmberGate(time);
+    drawResinHazards(time);
+    drawFallingDrips(time);
+    drawDroplets(time);
+    drawVaporCollectibles(time);
+    drawPureElixir(time);
+    drawCoolantDrops(time);
+    drawMotes(time);
+    drawPickupParticles();
+    drawHeatEffects(time);
+    drawPlayer(time);
+    drawGravityShiftCue();
+    if (damageFlash > 0) {
+      context.fillStyle = `rgba(255, 81, 57, ${Math.min(.3, damageFlash * .58)})`;
+      context.fillRect(-10, -10, width + 20, height + 20);
+    }
+    context.restore();
+  }
+
+  function drawVaporStreams(time) {
+    if (activeLevel !== 3) return;
+    for (const [streamIndex, stream] of activeLevelData.vaporStreams.entries()) {
+      const x = stream.x * width;
+      const y = stream.y * height;
+      const streamWidth = stream.width * width;
+      const streamHeight = stream.height * height;
+      const pulse = .5 + .5 * Math.sin(time * 2.1 + stream.phase);
+      const horizontal = stream.directionX !== 0;
+      const direction = horizontal ? Math.sign(stream.directionX) : Math.sign(stream.directionY);
+
+      context.save();
+      context.fillStyle = `rgba(103, 226, 239, ${.025 + pulse * .025})`;
+      context.fillRect(x, y, streamWidth, streamHeight);
+      context.strokeStyle = `rgba(144, 239, 247, ${.16 + pulse * .12})`;
+      context.lineWidth = 1;
+      context.setLineDash([5, 8]);
+      context.lineDashOffset = -time * 13 * direction;
+      context.strokeRect(x + .5, y + .5, streamWidth - 1, streamHeight - 1);
+      context.setLineDash([]);
+
+      for (let particleIndex = 0; particleIndex < stream.particleCount; particleIndex += 1) {
+        const progress = (time * stream.speed + particleIndex / stream.particleCount + stream.phase) % 1;
+        const lane = (particleIndex * .61803398875 + stream.phase) % 1;
+        const particleX = horizontal
+          ? x + (direction > 0 ? progress : 1 - progress) * streamWidth
+          : x + lane * streamWidth;
+        const particleY = horizontal
+          ? y + lane * streamHeight
+          : y + (direction > 0 ? progress : 1 - progress) * streamHeight;
+        context.globalAlpha = .2 + Math.sin(progress * Math.PI) * .55;
+        context.fillStyle = particleIndex % 3 === 0 ? '#e2fdff' : '#9feef5';
+        context.shadowColor = 'rgba(107, 227, 240, .85)';
+        context.shadowBlur = 7;
+        context.beginPath();
+        context.ellipse(particleX, particleY, horizontal ? 4.5 : 1.7, horizontal ? 1.7 : 4.5, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+  }
+
+  function getGravityFieldAtPlayer() {
+    if (activeLevel !== 2 && activeLevel !== 3) return null;
+    return (activeLevelData.gravityFields || []).find((field) => {
+      const left = field.x * width;
+      const top = field.y * height;
+      return player.x >= left &&
+        player.x <= left + field.width * width &&
+        player.y >= top &&
+        player.y <= top + field.height * height;
+    }) || null;
+  }
+
+  function getHeatZoneAtPlayer() {
+    if (activeLevel !== 2) return null;
+    return activeLevelData.heatZones.find((zone) => {
+      const left = zone.x * width;
+      const top = zone.y * height;
+      return player.x >= left &&
+        player.x <= left + zone.width * width &&
+        player.y >= top &&
+        player.y <= top + zone.height * height;
+    }) || null;
+  }
+
+  function getCondenserAtPlayer() {
+    if (activeLevel !== 3) return null;
+    return activeLevelData.condensers.find((condenser, index) => {
+      const distance = Math.hypot(
+        player.x - condenser.x * width,
+        player.y - condenser.y * height
+      );
+      return activatedCondenserIndices.has(index) &&
+        distance <= condenser.coolingRadius * Math.min(width, height);
+    }) || null;
+  }
+
+  function getNearbyCondenser() {
+    if (activeLevel !== 3) return null;
+    const interactionRadius = Math.min(width, height) * .105;
+    let nearest = null;
+    activeLevelData.condensers.forEach((condenser, index) => {
+      const distance = Math.hypot(
+        player.x - condenser.x * width,
+        player.y - condenser.y * height
+      );
+      if (distance <= interactionRadius && (!nearest || distance < nearest.distance)) {
+        nearest = { condenser, index, distance };
+      }
+    });
+    return nearest;
+  }
+
+  function getNearbyControlValve() {
+    if (activeLevel !== 3) return null;
+    const interactionRadius = Math.min(width, height) * .105;
+    let nearest = null;
+    (activeLevelData.controlValves || []).forEach((valve, index) => {
+      const distance = Math.hypot(
+        player.x - valve.x * width,
+        player.y - valve.y * height
+      );
+      if (distance <= interactionRadius && (!nearest || distance < nearest.distance)) {
+        nearest = { valve, index, distance };
+      }
+    });
+    return nearest;
+  }
+
+  function getNearbyMechanism() {
+    const candidates = [];
+    if (nearbyCondenser && !activatedCondenserIndices.has(nearbyCondenser.index)) {
+      candidates.push({ ...nearbyCondenser, type: 'condenser' });
+    }
+    if (nearbyControlValve) candidates.push({ ...nearbyControlValve, type: 'valve' });
+    if (candidates.length) return candidates.reduce((nearest, device) => device.distance < nearest.distance ? device : nearest);
+    if (nearbyCondenser) return { ...nearbyCondenser, type: 'condenser' };
+    return null;
+  }
+
+  function showGravityRequirementFeedback(targetName, requiredIndex) {
+    const message = `${targetName} NEEDS ${gravityDirections[requiredIndex].label} GRAVITY`;
+    if (gravityFeedback === message && gravityFeedbackTimer > 2) return;
+    gravityFeedback = message;
+    gravityFeedbackTimer = 2.4;
+    updateObjectiveHud();
+  }
+
+  function interactWithNearbyMechanism() {
+    if (activeLevel !== 3) return;
+    nearbyCondenser = getNearbyCondenser();
+    nearbyControlValve = getNearbyControlValve();
+    const mechanism = getNearbyMechanism();
+    if (!mechanism) {
+      condenserFeedback = 'MOVE CLOSE TO A CONDENSER OR CONTROL VALVE';
+      condenserFeedbackTimer = 2.4;
+      updateObjectiveHud();
+      return;
+    }
+    if (mechanism.type === 'valve') {
+      const { valve, index } = mechanism;
+      if (pressure <= 0) {
+        pressureFeedback = `VALVE ${String(index + 1).padStart(2, '0')} · PRESSURE STABLE`;
+        pressureFeedbackTimer = 2.4;
+        updatePressureHud();
+        updateObjectiveHud();
+        return;
+      }
+      const previousPressure = pressure;
+      pressure = clamp(pressure - controlValvePressureRelease, 0, 100);
+      const relieved = Math.round(previousPressure - pressure);
+      pressureFeedback = `VALVE ${String(index + 1).padStart(2, '0')} · RELIEVED ${relieved}%`;
+      pressureFeedbackTimer = 3;
+      controlValveEffects[index] = 1;
+      spawnPickupBurst(valve.x * width, valve.y * height, false, true);
+      updatePressureHud();
+      updateObjectiveHud();
+      playCollectSoundPlaceholder();
+      return;
+    }
+    const { condenser, index } = mechanism;
+    if (activatedCondenserIndices.has(index)) {
+      condenserFeedback = `SEQUENCE ${String(getCondenserSequenceOrder(index)).padStart(2, '0')} ALREADY COMPLETE`;
+      condenserFeedbackTimer = 2;
+      updateObjectiveHud();
+      return;
+    }
+    if (vaporCollectedCount < vaporCollectibles.length) {
+      condenserFeedback = 'COLLECT ALL VAPOR MOTES FIRST';
+      condenserFeedbackTimer = 2.4;
+      updateObjectiveHud();
+      return;
+    }
+    if (condenser.gravityIndex !== undefined && gravityIndex !== condenser.gravityIndex) {
+      showGravityRequirementFeedback(`SEQUENCE ${String(getCondenserSequenceOrder(index)).padStart(2, '0')}`, condenser.gravityIndex);
+      return;
+    }
+    const expectedStationIndex = getCondenserSequence()[condenserSequenceProgress];
+    if (index !== expectedStationIndex) {
+      activatedCondenserIndices.clear();
+      condenserSequenceProgress = 0;
+      condenserActivationEffects.fill(0);
+      condenserErrorEffects.fill(0);
+      condenserErrorEffects[index] = 1.4;
+      condenserSequenceErrorTimer = 2.2;
+      condenserFeedback = `WRONG ORDER · SEQUENCE RESET · START AT 01`;
+      condenserFeedbackTimer = 3;
+      gravityFeedbackTimer = 0;
+      pressure = 0;
+      pressureFeedback = '';
+      pressureFeedbackTimer = 0;
+      updateCondenserHud();
+      updateGateHud();
+      updatePressureHud();
+      updateObjectiveHud();
+      return;
+    }
+    activatedCondenserIndices.add(index);
+    condenserActivationEffects[index] = 1;
+    condenserSequenceProgress += 1;
+    if (condenserSequenceProgress === activeLevelData.condensers.length) {
+      pureElixirSpawned = true;
+      pureElixirSpawnEffect = 1.2;
+      updatePureElixirHud();
+    }
+    const sequenceOrder = getCondenserSequenceOrder(index);
+    condenserFeedback = `SEQUENCE ${String(sequenceOrder).padStart(2, '0')} COMPLETE · STATION ONLINE`;
+    condenserFeedbackTimer = 3;
+    const previousPressure = pressure;
+    pressure = clamp(pressure + condenserPressureIncrease, 0, 100);
+    const increase = Math.round(pressure - previousPressure);
+    pressureFeedback = `SEQUENCE ${String(sequenceOrder).padStart(2, '0')} · PRESSURE +${increase}%`;
+    pressureFeedbackTimer = 3;
+    spawnPickupBurst(condenser.x * width, condenser.y * height - condenser.height * height * .5, false, true);
+    updateCondenserHud();
+    updatePressureHud();
+    updateObjectiveHud();
+    playCollectSoundPlaceholder();
+    checkGateRequirements();
+  }
+
+  function drawHeatSafeRoutes(time) {
+    if (activeLevel !== 2) return;
+    context.save();
+    context.strokeStyle = 'rgba(126, 229, 204, .62)';
+    context.lineWidth = 1.4;
+    context.setLineDash([2, 8]);
+    context.lineDashOffset = -time * 6;
+    for (const route of activeLevelData.heatSafeRoutes) {
+      context.beginPath();
+      context.moveTo(route[0][0] * width, route[0][1] * height);
+      for (let pointIndex = 1; pointIndex < route.length; pointIndex += 1) {
+        context.lineTo(route[pointIndex][0] * width, route[pointIndex][1] * height);
+      }
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawHeatZones(time) {
+    if (activeLevel !== 2) return;
+    for (const zone of activeLevelData.heatZones) {
+      const x = zone.x * width;
+      const y = zone.y * height;
+      const zoneWidth = zone.width * width;
+      const zoneHeight = zone.height * height;
+      const pulse = .5 + .5 * Math.sin(time * 2.8 + zone.phase);
+      const glowRadius = Math.max(zoneWidth, zoneHeight) * 1.15;
+      const glow = context.createRadialGradient(
+        x + zoneWidth / 2, y + zoneHeight / 2, 1,
+        x + zoneWidth / 2, y + zoneHeight / 2, glowRadius
+      );
+      glow.addColorStop(0, `rgba(255, 105, 43, ${.2 + pulse * .12})`);
+      glow.addColorStop(.55, 'rgba(226, 62, 40, .1)');
+      glow.addColorStop(1, 'rgba(226, 62, 40, 0)');
+      context.save();
+      context.fillStyle = glow;
+      context.fillRect(x - glowRadius, y - glowRadius, zoneWidth + glowRadius * 2, zoneHeight + glowRadius * 2);
+      context.fillStyle = `rgba(255, 92, 40, ${.07 + pulse * .04})`;
+      context.fillRect(x, y, zoneWidth, zoneHeight);
+      context.strokeStyle = `rgba(255, 158, 95, ${.38 + pulse * .32})`;
+      context.lineWidth = 1.2;
+      context.setLineDash([3, 6]);
+      context.lineDashOffset = -time * 8;
+      context.strokeRect(x, y, zoneWidth, zoneHeight);
+      context.setLineDash([]);
+      context.globalAlpha = .35 + pulse * .35;
+      context.strokeStyle = 'rgba(255, 194, 127, .75)';
+      for (let wispIndex = 0; wispIndex < 3; wispIndex += 1) {
+        const xOffset = zoneWidth * (.2 + wispIndex * .3);
+        const rise = (time * 24 + wispIndex * 19 + zone.phase * 17) % zoneHeight;
+        const wispY = y + zoneHeight - rise;
+        context.beginPath();
+        context.moveTo(x + xOffset, wispY + 5);
+        context.quadraticCurveTo(x + xOffset + Math.sin(time * 3 + wispIndex) * 3, wispY, x + xOffset, wispY - 5);
+        context.stroke();
+      }
+      context.restore();
+    }
+  }
+
+  function drawGravityFields(time) {
+    if (activeLevel !== 2 && activeLevel !== 3) return;
+    for (const field of activeLevelData.gravityFields) {
+      const x = field.x * width;
+      const y = field.y * height;
+      const fieldWidth = field.width * width;
+      const fieldHeight = field.height * height;
+      const isActive = player.x >= x && player.x <= x + fieldWidth &&
+        player.y >= y && player.y <= y + fieldHeight;
+      const directionAligned = field.gravityIndex === undefined || field.gravityIndex === gravityIndex;
+      const shimmer = .5 + .5 * Math.sin(time * 2.4 + x * .01);
+      context.save();
+      context.fillStyle = isActive && directionAligned
+        ? `rgba(97, 181, 220, ${.1 + shimmer * .04})`
+        : isActive
+          ? 'rgba(204, 150, 104, .07)'
+          : 'rgba(97, 181, 220, .045)';
+      context.fillRect(x, y, fieldWidth, fieldHeight);
+      context.strokeStyle = isActive && directionAligned
+        ? `rgba(157, 221, 246, ${.4 + shimmer * .3})`
+        : field.gravityIndex !== undefined && !directionAligned
+          ? 'rgba(224, 172, 124, .34)'
+          : 'rgba(134, 194, 221, .28)';
+      context.lineWidth = isActive ? 1.4 : 1;
+      context.setLineDash([4, 6]);
+      context.lineDashOffset = -time * 7;
+      context.strokeRect(x, y, fieldWidth, fieldHeight);
+      if (field.gravityIndex !== undefined) {
+        context.setLineDash([]);
+        context.fillStyle = directionAligned ? 'rgba(187, 244, 255, .86)' : 'rgba(226, 187, 146, .72)';
+        context.font = '7px "DM Mono", monospace';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(gravityDirections[field.gravityIndex].label, x + fieldWidth / 2, y + fieldHeight / 2);
+      }
+      context.restore();
+    }
+  }
+
+  function drawGravityShiftCue() {
+    if (gravityShiftFlash <= 0) return;
+    const progress = 1 - gravityShiftFlash / .42;
+    context.save();
+    context.globalAlpha = gravityShiftFlash / .42;
+    context.strokeStyle = 'rgba(181, 231, 255, .9)';
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(player.x, player.y, 15 + progress * 28, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawHeatEffects(time) {
+    if (heat < 12) return;
+    const intensity = heat / maxHeat;
+    const warmth = context.createRadialGradient(
+      player.x, player.y, 6,
+      player.x, player.y, Math.max(width, height) * (.25 + intensity * .32)
+    );
+    warmth.addColorStop(0, `rgba(255, 98, 36, ${.015 + intensity * .07})`);
+    warmth.addColorStop(1, 'rgba(255, 82, 35, 0)');
+    context.fillStyle = warmth;
+    context.fillRect(0, 0, width, height);
+
+    if (heat > 55) {
+      context.save();
+      context.globalAlpha = (heat - 55) / 450;
+      context.strokeStyle = '#ffbd72';
+      context.lineWidth = 1;
+      for (let i = 0; i < 5; i += 1) {
+        const x = width * (.12 + i * .19) + Math.sin(time * 2.4 + i) * 7;
+        const drift = (time * 30 + i * 57) % height;
+        context.beginPath();
+        context.moveTo(x, drift - 18);
+        context.quadraticCurveTo(x + Math.sin(time * 3 + i) * 8, drift, x, drift + 18);
+        context.stroke();
+      }
+      context.restore();
+    }
+  }
+
+  function drawWallBands() {
+    const topShade = context.createLinearGradient(0, 0, 0, height * .35);
+    topShade.addColorStop(0, 'rgba(13, 10, 11, .83)');
+    topShade.addColorStop(1, 'rgba(22, 14, 13, 0)');
+    context.fillStyle = topShade;
+    context.fillRect(0, 0, width, height * .35);
+
+    context.beginPath();
+    context.moveTo(0, height * .79);
+    context.lineTo(0, height * .18);
+    context.lineTo(width * .12, height * .23);
+    context.lineTo(width * .2, height * .17);
+    context.lineTo(width * .31, height * .25);
+    context.lineTo(width * .42, height * .19);
+    context.lineTo(width * .53, height * .24);
+    context.lineTo(width * .68, height * .17);
+    context.lineTo(width * .8, height * .24);
+    context.lineTo(width * .91, height * .17);
+    context.lineTo(width, height * .22);
+    context.lineTo(width, height * .82);
+    context.lineTo(width * .82, height * .77);
+    context.lineTo(width * .7, height * .84);
+    context.lineTo(width * .54, height * .79);
+    context.lineTo(width * .39, height * .85);
+    context.lineTo(width * .23, height * .78);
+    context.lineTo(width * .1, height * .83);
+    context.closePath();
+    const wall = context.createLinearGradient(0, height * .16, 0, height * .86);
+    wall.addColorStop(0, 'rgba(65, 45, 37, .53)');
+    wall.addColorStop(.55, 'rgba(77, 48, 34, .27)');
+    wall.addColorStop(1, 'rgba(32, 21, 19, .45)');
+    context.fillStyle = wall;
+    context.fill();
+    context.strokeStyle = 'rgba(195, 137, 88, .08)';
+    context.lineWidth = 2;
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(0, height * .83);
+    context.quadraticCurveTo(width * .16, height * .76, width * .3, height * .84);
+    context.quadraticCurveTo(width * .47, height * .93, width * .62, height * .82);
+    context.quadraticCurveTo(width * .82, height * .73, width, height * .84);
+    context.lineTo(width, height);
+    context.lineTo(0, height);
+    context.closePath();
+    const floor = context.createLinearGradient(0, height * .8, 0, height);
+    floor.addColorStop(0, '#38251d');
+    floor.addColorStop(.22, '#241816');
+    floor.addColorStop(1, '#100c0d');
+    context.fillStyle = floor;
+    context.fill();
+    context.strokeStyle = 'rgba(222, 150, 88, .16)';
+    context.lineWidth = 1;
+    context.stroke();
+
+    context.strokeStyle = 'rgba(222, 164, 109, .08)';
+    context.lineWidth = 1;
+    for (let i = 0; i < 6; i += 1) {
+      const y = height * (.31 + i * .075);
+      context.beginPath();
+      context.moveTo(width * .08, y);
+      context.bezierCurveTo(width * .23, y - 18, width * .31, y + 13, width * .44, y - 2);
+      context.bezierCurveTo(width * .57, y - 15, width * .73, y + 16, width * .91, y - 4);
+      context.stroke();
+    }
+  }
+
+  function drawStoneGrain() {
+    for (const stone of stones) {
+      context.fillStyle = stone.tone === 23
+        ? `rgba(214, 143, 82, ${stone.alpha})`
+        : `rgba(215, 194, 169, ${stone.alpha})`;
+      context.beginPath();
+      context.arc(stone.x, stone.y, stone.radius, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  function drawFormations(formations, fromTop) {
+    for (const formation of formations) {
+      const x = formation.x;
+      const y = fromTop ? 0 : height;
+      const tip = fromTop ? formation.depth : height - formation.depth;
+      const base = fromTop ? formation.depth * .24 : height - formation.depth * .24;
+      context.beginPath();
+      context.moveTo(x - formation.width, y);
+      context.lineTo(x + formation.width, y);
+      context.lineTo(x + formation.width * .7, base);
+      context.lineTo(x + formation.width * .22, tip + (formation.seed - .5) * 9);
+      context.lineTo(x - formation.width * .2, tip);
+      context.lineTo(x - formation.width * .67, base);
+      context.closePath();
+      const gradient = context.createLinearGradient(x - formation.width, 0, x + formation.width, 0);
+      gradient.addColorStop(0, '#171111');
+      gradient.addColorStop(.38, fromTop ? '#42302a' : '#31221d');
+      gradient.addColorStop(.72, '#241815');
+      gradient.addColorStop(1, '#120e0f');
+      context.fillStyle = gradient;
+      context.fill();
+      context.strokeStyle = 'rgba(196, 139, 94, .12)';
+      context.lineWidth = 1;
+      context.stroke();
+    }
+  }
+
+  function drawStoneWalls() {
+    for (const wall of walls) {
+      context.save();
+      context.shadowColor = 'rgba(8, 6, 7, .76)';
+      context.shadowBlur = 12;
+      context.shadowOffsetX = 3;
+      context.shadowOffsetY = 7;
+      context.fillStyle = 'rgba(12, 8, 8, .75)';
+      context.fillRect(wall.x, wall.y, wall.width, wall.height);
+      context.shadowColor = 'transparent';
+      context.shadowBlur = 0;
+      context.shadowOffsetX = 0;
+      context.shadowOffsetY = 0;
+
+      const stone = context.createLinearGradient(wall.x, wall.y, wall.x, wall.y + wall.height);
+      stone.addColorStop(0, '#775340');
+      stone.addColorStop(.18, '#594033');
+      stone.addColorStop(.72, '#41302a');
+      stone.addColorStop(1, '#281e1c');
+      context.fillStyle = stone;
+      context.fillRect(wall.x, wall.y, wall.width, wall.height);
+
+      context.strokeStyle = 'rgba(232, 183, 132, .32)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(wall.x + .5, wall.y + .5);
+      context.lineTo(wall.x + wall.width - .5, wall.y + .5);
+      context.stroke();
+      context.strokeStyle = 'rgba(13, 9, 9, .7)';
+      context.beginPath();
+      context.moveTo(wall.x, wall.y + wall.height - .5);
+      context.lineTo(wall.x + wall.width, wall.y + wall.height - .5);
+      context.stroke();
+
+      const tileSize = 48;
+      const offset = wall.seed % 29;
+      for (let seamX = tileSize + offset; seamX < wall.width; seamX += tileSize) {
+        context.strokeStyle = 'rgba(17, 12, 12, .48)';
+        context.beginPath();
+        context.moveTo(wall.x + seamX, wall.y + 2);
+        context.lineTo(wall.x + seamX, wall.y + wall.height - 2);
+        context.stroke();
+        context.strokeStyle = 'rgba(231, 184, 137, .12)';
+        context.beginPath();
+        context.moveTo(wall.x + seamX + 2, wall.y + 3);
+        context.lineTo(wall.x + seamX + 2, wall.y + wall.height - 3);
+        context.stroke();
+      }
+
+      const textureCount = Math.max(2, Math.floor(wall.width / 18));
+      for (let i = 0; i < textureCount; i += 1) {
+        const tx = wall.x + ((wall.seed * 13 + i * 37) % Math.max(1, wall.width));
+        const ty = wall.y + wall.height * (.25 + ((i * 19 + wall.seed) % 50) / 100);
+        const facetWidth = 3 + (i % 5) * 2;
+        context.fillStyle = i % 2 ? 'rgba(224, 172, 124, .11)' : 'rgba(12, 9, 9, .2)';
+        context.beginPath();
+        context.moveTo(tx, ty);
+        context.lineTo(tx + facetWidth, ty + 1);
+        context.lineTo(tx + facetWidth * .6, ty + 2.5);
+        context.closePath();
+        context.fill();
+      }
+      context.strokeStyle = 'rgba(10, 7, 8, .7)';
+      context.strokeRect(wall.x + .5, wall.y + .5, Math.max(0, wall.width - 1), Math.max(0, wall.height - 1));
+      context.restore();
+    }
+  }
+
+  function drawControlValves(time) {
+    if (activeLevel !== 3) return;
+    for (const [index, valve] of (activeLevelData.controlValves || []).entries()) {
+      const x = valve.x * width;
+      const y = valve.y * height;
+      const radius = Math.max(8, Math.min(width, height) * .014);
+      const effect = controlValveEffects[index] || 0;
+      const nearby = nearbyControlValve && nearbyControlValve.index === index;
+      const pulse = .5 + .5 * Math.sin(time * 2.2 + valve.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, radius * 3);
+      glow.addColorStop(0, `rgba(124, 234, 224, ${nearby ? .34 + pulse * .16 : .18 + pulse * .08})`);
+      glow.addColorStop(1, 'rgba(80, 190, 188, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - radius * 3, y - radius * 3, radius * 6, radius * 6);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate((1 - effect) * Math.PI * 4 + time * .12);
+      context.shadowColor = 'rgba(107, 235, 220, .62)';
+      context.shadowBlur = 5 + pulse * 4;
+      context.fillStyle = '#263d3f';
+      context.beginPath();
+      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#b2eeea';
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.arc(0, 0, radius * .78, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = '#80d8d1';
+      context.lineWidth = 1.4;
+      for (let spoke = 0; spoke < 4; spoke += 1) {
+        const angle = spoke * Math.PI / 2;
+        context.beginPath();
+        context.moveTo(Math.cos(angle) * radius * .3, Math.sin(angle) * radius * .3);
+        context.lineTo(Math.cos(angle) * radius * .74, Math.sin(angle) * radius * .74);
+        context.stroke();
+      }
+      context.fillStyle = '#ddfffa';
+      context.beginPath();
+      context.arc(0, 0, radius * .22, 0, Math.PI * 2);
+      context.fill();
+      if (effect > 0) {
+        context.globalAlpha = effect;
+        context.strokeStyle = '#c6fff5';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(0, 0, radius * (1.3 + (1 - effect) * 1.3), 0, Math.PI * 2);
+        context.stroke();
+      }
+      context.restore();
+
+      const label = nearby
+        ? pressure > 0 ? `[E] VENT · -${controlValvePressureRelease}%` : 'PRESSURE STABLE'
+        : `VALVE ${String(index + 1).padStart(2, '0')}`;
+      context.save();
+      context.font = '7px "DM Mono", monospace';
+      const labelWidth = context.measureText(label).width + 10;
+      context.fillStyle = 'rgba(8, 24, 29, .86)';
+      context.fillRect(x - labelWidth / 2, y - radius - 16, labelWidth, 12);
+      context.strokeStyle = nearby ? 'rgba(128, 231, 220, .7)' : 'rgba(116, 188, 184, .38)';
+      context.lineWidth = 1;
+      context.strokeRect(x - labelWidth / 2 + .5, y - radius - 15.5, labelWidth - 1, 11);
+      context.fillStyle = nearby ? '#d0fff6' : '#9acbc7';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(label, x, y - radius - 10);
+      context.restore();
+    }
+  }
+
+  function drawCondenserMachines(time) {
+    if (activeLevel !== 3) return;
+    for (const [index, condenser] of activeLevelData.condensers.entries()) {
+      const activated = activatedCondenserIndices.has(index);
+      const activationEffect = condenserActivationEffects[index] || 0;
+      const errorEffect = condenserErrorEffects[index] || 0;
+      const sequenceOrder = getCondenserSequenceOrder(index);
+      const isNext = getCondenserSequence()[condenserSequenceProgress] === index;
+      const x = condenser.x * width;
+      const baseY = condenser.y * height;
+      const machineWidth = condenser.width * width;
+      const machineHeight = condenser.height * height;
+      const topY = baseY - machineHeight;
+      const pulse = .5 + .5 * Math.sin(time * 2.4 + condenser.phase);
+      const glow = context.createRadialGradient(x, topY + machineHeight * .48, 1, x, topY + machineHeight * .48, machineWidth * 1.8);
+      glow.addColorStop(0, errorEffect > 0
+        ? `rgba(255, 104, 91, ${.42 + pulse * .2})`
+        : `rgba(94, 224, 242, ${activated ? .3 + pulse * .12 : .18 + pulse * .08})`);
+      glow.addColorStop(1, 'rgba(58, 174, 202, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - machineWidth * 2, topY - 12, machineWidth * 4, machineHeight + 24);
+
+      context.save();
+      context.shadowColor = errorEffect > 0
+        ? 'rgba(255, 106, 92, .92)'
+        : activated ? 'rgba(140, 255, 223, .78)' : 'rgba(72, 218, 241, .48)';
+      context.shadowBlur = (activated ? 14 : 9) + pulse * 4;
+      const casing = context.createLinearGradient(x - machineWidth / 2, topY, x + machineWidth / 2, baseY);
+      casing.addColorStop(0, '#58777a');
+      casing.addColorStop(.35, '#31494d');
+      casing.addColorStop(1, '#1a2c31');
+      context.fillStyle = casing;
+      context.fillRect(x - machineWidth / 2, topY + machineHeight * .18, machineWidth, machineHeight * .78);
+      context.shadowBlur = 0;
+      context.strokeStyle = 'rgba(190, 245, 245, .7)';
+      context.lineWidth = 1;
+      context.strokeRect(x - machineWidth / 2 + 1, topY + machineHeight * .18 + 1, machineWidth - 2, machineHeight * .78 - 2);
+
+      context.fillStyle = 'rgba(111, 226, 239, .25)';
+      context.fillRect(x - machineWidth * .25, topY + machineHeight * .38, machineWidth * .5, machineHeight * .36);
+      context.strokeStyle = `rgba(171, 248, 255, ${.58 + pulse * .25})`;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(x, topY + machineHeight * .42);
+      context.bezierCurveTo(
+        x - machineWidth * .2, topY + machineHeight * .52,
+        x + machineWidth * .2, topY + machineHeight * .61,
+        x, topY + machineHeight * .72
+      );
+      context.stroke();
+
+      context.strokeStyle = '#8edfe7';
+      context.lineWidth = Math.max(2, machineWidth * .08);
+      context.beginPath();
+      context.moveTo(x - machineWidth * .35, baseY - machineHeight * .04);
+      context.lineTo(x - machineWidth * .35, topY + machineHeight * .03);
+      context.lineTo(x, topY + machineHeight * .03);
+      context.lineTo(x, topY - machineHeight * .1);
+      context.moveTo(x + machineWidth * .35, baseY - machineHeight * .04);
+      context.lineTo(x + machineWidth * .35, topY + machineHeight * .08);
+      context.stroke();
+
+      context.fillStyle = '#15292e';
+      context.beginPath();
+      context.arc(x + machineWidth * .23, topY + machineHeight * .27, machineWidth * .12, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = activated
+        ? `rgba(177, 255, 224, ${.68 + pulse * .3})`
+        : `rgba(181, 247, 255, ${.52 + pulse * .4})`;
+      context.beginPath();
+      context.arc(x + machineWidth * .23, topY + machineHeight * .27, machineWidth * .09, 0, Math.PI * 2);
+      context.stroke();
+      context.fillStyle = activated ? '#baffdc' : '#b9f8ff';
+      context.fillRect(x - machineWidth * .22, baseY - 2, machineWidth * .44, 3);
+
+      const indicatorColor = errorEffect > 0
+        ? '#ff8b7b'
+        : activated ? '#aef8d5' : isNext ? '#ffd28f' : '#9dc8cc';
+      context.save();
+      context.fillStyle = 'rgba(8, 24, 29, .94)';
+      context.beginPath();
+      context.arc(x - machineWidth * .23, topY + machineHeight * .51, 7, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = indicatorColor;
+      context.lineWidth = 1.3;
+      context.stroke();
+      context.fillStyle = indicatorColor;
+      context.font = '7px "DM Mono", monospace';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(String(sequenceOrder), x - machineWidth * .23, topY + machineHeight * .51);
+      context.restore();
+
+      if (errorEffect > 0) {
+        context.save();
+        context.globalAlpha = Math.min(1, errorEffect);
+        context.strokeStyle = '#ff8878';
+        context.lineWidth = 2;
+        context.setLineDash([3, 3]);
+        context.strokeRect(x - machineWidth * .62, topY + machineHeight * .12, machineWidth * 1.24, machineHeight * .76);
+        context.setLineDash([]);
+        context.restore();
+      }
+
+      if (activationEffect > 0) {
+        context.globalAlpha = activationEffect;
+        context.strokeStyle = '#baffed';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(x, topY + machineHeight * .52, machineWidth * (.55 + (1 - activationEffect) * 1.4), 0, Math.PI * 2);
+        context.stroke();
+        context.globalAlpha = 1;
+      }
+
+      const nearby = nearbyCondenser && nearbyCondenser.index === index;
+      if (nearby || activated || errorEffect > 0) {
+        let label;
+        if (errorEffect > 0) label = 'ORDER ERROR';
+        else if (activated) label = 'ONLINE';
+        else if (vaporCollectedCount < vaporCollectibles.length) label = 'CHARGE REQUIRED';
+        else label = isNext ? '[E] ACTIVATE' : `WAIT · STEP ${String(condenserSequenceProgress + 1).padStart(2, '0')}`;
+        context.font = '7px "DM Mono", monospace';
+        const labelWidth = context.measureText(label).width + 12;
+        context.fillStyle = 'rgba(8, 24, 29, .88)';
+        context.fillRect(x - labelWidth / 2, topY - 19, labelWidth, 13);
+        context.strokeStyle = errorEffect > 0
+          ? 'rgba(255, 130, 113, .9)'
+          : activated ? 'rgba(128, 246, 202, .65)' : 'rgba(110, 222, 235, .55)';
+        context.lineWidth = 1;
+        context.strokeRect(x - labelWidth / 2 + .5, topY - 18.5, labelWidth - 1, 12);
+        context.fillStyle = errorEffect > 0 ? '#ffaaa0' : activated ? '#aef8d5' : '#d1faff';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(label, x, topY - 12.5);
+      }
+      context.restore();
+    }
+  }
+
+  function drawVaporParticles(time) {
+    if (activeLevel !== 3) return;
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    for (const particle of vaporParticles) {
+      const condenser = activeLevelData.condensers[particle.condenserIndex];
+      const travelSpan = height * .2;
+      const travel = (time * particle.speed + particle.phase * 9) % travelSpan;
+      const progress = travel / travelSpan;
+      const x = condenser.x * width + Math.sin(time * .9 + particle.phase) * particle.spread * width;
+      const y = condenser.y * height - condenser.height * height * .8 - travel;
+      const alpha = Math.sin(progress * Math.PI) * .32;
+      context.globalAlpha = alpha;
+      context.fillStyle = '#a4f5ff';
+      context.beginPath();
+      context.ellipse(x, y, particle.size * (1 + progress), particle.size * 1.6, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#e3fcff';
+      context.beginPath();
+      context.arc(x - particle.size * .3, y - particle.size * .4, Math.max(1, particle.size * .2), 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function drawPureElixir(time) {
+    if (activeLevel !== 3 || !pureElixirSpawned || pureElixirCollected) return;
+    const elixir = activeLevelData.pureElixir;
+    const x = elixir.x * width;
+    const y = elixir.y * height + Math.sin(time * 1.8 + elixir.phase) * 3;
+    const pulse = .9 + .1 * Math.sin(time * 3 + elixir.phase);
+    const glow = context.createRadialGradient(x, y, 1, x, y, 34 * pulse);
+    glow.addColorStop(0, 'rgba(255, 246, 190, .56)');
+    glow.addColorStop(.38, 'rgba(106, 226, 207, .26)');
+    glow.addColorStop(1, 'rgba(106, 226, 207, 0)');
+
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    context.fillStyle = glow;
+    context.fillRect(x - 36, y - 36, 72, 72);
+    context.strokeStyle = 'rgba(255, 233, 156, .72)';
+    context.lineWidth = 1;
+    context.setLineDash([2, 4]);
+    context.lineDashOffset = -time * 9;
+    context.beginPath();
+    context.arc(x, y, 17 * pulse, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+
+    for (let index = 0; index < 4; index += 1) {
+      const angle = time * .8 + (Math.PI * 2 * index) / 4;
+      const sparkleX = x + Math.cos(angle) * 21;
+      const sparkleY = y + Math.sin(angle) * 21;
+      context.globalAlpha = .55 + .4 * Math.sin(time * 3 + index);
+      context.fillStyle = index % 2 === 0 ? '#fff5c4' : '#9ff5e1';
+      context.beginPath();
+      context.arc(sparkleX, sparkleY, 1.5, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    if (pureElixirSpawnEffect > 0) {
+      const appearProgress = 1 - pureElixirSpawnEffect / 1.2;
+      context.globalAlpha = 1 - appearProgress;
+      context.strokeStyle = '#fff0a8';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(x, y, 12 + appearProgress * 38, 0, Math.PI * 2);
+      context.stroke();
+    }
+    context.globalAlpha = 1;
+
+    const elixirGradient = context.createLinearGradient(x - 8, y - 12, x + 8, y + 12);
+    elixirGradient.addColorStop(0, '#fff9d8');
+    elixirGradient.addColorStop(.45, '#e8d687');
+    elixirGradient.addColorStop(1, '#72ddc4');
+    context.shadowColor = 'rgba(255, 236, 156, .95)';
+    context.shadowBlur = 15;
+    context.fillStyle = elixirGradient;
+    context.beginPath();
+    context.moveTo(x, y - 13);
+    context.bezierCurveTo(x + 3, y - 7, x + 10, y - 1, x + 8, y + 5);
+    context.bezierCurveTo(x + 6, y + 14, x - 6, y + 14, x - 8, y + 5);
+    context.bezierCurveTo(x - 10, y - 1, x - 3, y - 7, x, y - 13);
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = 'rgba(255, 255, 226, .9)';
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = 'rgba(255, 255, 239, .9)';
+    context.beginPath();
+    context.ellipse(x - 2, y + 1, 2, 4, -.35, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+
+    context.save();
+    context.font = '7px "DM Mono", monospace';
+    context.textAlign = 'center';
+    context.fillStyle = '#fff0b0';
+    context.shadowColor = 'rgba(134, 241, 213, .9)';
+    context.shadowBlur = 8;
+    context.fillText('PURE ELIXIR', x, y - 27);
+    context.restore();
+  }
+
+  function drawBarriers(time) {
+    if (activeLevel !== 2) return;
+    for (const barrier of barriers) {
+      const length = barrier.length * width;
+      const thickness = barrier.thickness * height;
+      const warning = barrier.state === 'warning';
+      const blink = .55 + .45 * Math.sin(time * 13 + barrier.phaseOffset);
+      const color = barrier.feedbackTimer > 0
+        ? '#fff0bd'
+        : warning
+          ? `rgba(255, ${Math.round(135 + blink * 80)}, 89, .98)`
+          : barrier.state === 'closed' ? '#e5a667' : '#87e5e9';
+
+      context.save();
+      context.translate(barrier.screenX, barrier.screenY);
+      context.rotate(barrier.angle);
+      context.shadowColor = warning || barrier.feedbackTimer > 0
+        ? `rgba(255, 142, 79, ${.55 + blink * .4})`
+        : 'rgba(77, 208, 230, .7)';
+      context.shadowBlur = warning ? 14 + blink * 7 : 9;
+      context.fillStyle = barrier.state === 'closed' ? '#4a3028' : '#26343a';
+      context.fillRect(-length / 2 - 2, -thickness / 2 - 2, length + 4, thickness + 4);
+      const metal = context.createLinearGradient(0, -thickness / 2, 0, thickness / 2);
+      metal.addColorStop(0, color);
+      metal.addColorStop(.5, warning ? '#b96748' : '#568fa0');
+      metal.addColorStop(1, barrier.state === 'closed' ? '#70432f' : '#244f61');
+      context.fillStyle = metal;
+      context.fillRect(-length / 2, -thickness / 2, length, thickness);
+      context.shadowBlur = 0;
+      context.strokeStyle = 'rgba(232, 247, 241, .7)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(-length * .32, 0);
+      context.lineTo(length * .32, 0);
+      context.stroke();
+      for (const end of [-1, 1]) {
+        context.fillStyle = '#d9d4c2';
+        context.beginPath();
+        context.arc(end * (length / 2 - 3), 0, Math.max(1.5, thickness * .22), 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+
+      if (warning) {
+        context.save();
+        context.globalAlpha = .4 + blink * .45;
+        context.strokeStyle = barrier.waitingForClear ? '#ffdb8d' : '#ff975b';
+        context.lineWidth = 1.5;
+        context.setLineDash([3, 4]);
+        context.beginPath();
+        context.arc(barrier.screenX, barrier.screenY, length / 2 + 7 + blink * 3, 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+      }
+    }
+  }
+
+  function drawPathIndicators(time) {
+    const routes = gateUnlocked && activeLevel !== 3
+      ? pathRoutes.concat([[[.85, .43], [exitFlask.x, exitFlask.y]]])
+      : pathRoutes;
+    for (let routeIndex = 0; routeIndex < routes.length; routeIndex += 1) {
+      const route = routes[routeIndex];
+      for (let segmentIndex = 0; segmentIndex < route.length - 1; segmentIndex += 1) {
+        const start = route[segmentIndex];
+        const end = route[segmentIndex + 1];
+        const startX = start[0] * width;
+        const startY = start[1] * height;
+        const deltaX = (end[0] - start[0]) * width;
+        const deltaY = (end[1] - start[1]) * height;
+        const length = Math.hypot(deltaX, deltaY);
+        const angle = Math.atan2(deltaY, deltaX);
+
+        context.save();
+        context.beginPath();
+        context.moveTo(startX, startY);
+        context.lineTo(end[0] * width, end[1] * height);
+        context.setLineDash([2, 9]);
+        context.lineDashOffset = -time * 9;
+        context.strokeStyle = activeLevel === 2
+          ? 'rgba(255, 157, 118, .4)'
+          : activeLevel === 3 ? 'rgba(126, 234, 245, .4)' : 'rgba(255, 195, 115, .34)';
+        context.lineWidth = 1;
+        context.shadowColor = activeLevel === 2
+          ? 'rgba(239, 97, 75, .68)'
+          : activeLevel === 3 ? 'rgba(63, 206, 232, .7)' : 'rgba(255, 157, 71, .58)';
+        context.shadowBlur = 5;
+        context.stroke();
+        context.restore();
+
+        for (let distance = 24; distance < length; distance += 48) {
+          const pulse = .65 + .35 * Math.sin(time * 2.5 - distance * .04 + routeIndex);
+          const x = startX + Math.cos(angle) * distance;
+          const y = startY + Math.sin(angle) * distance;
+          context.save();
+          context.translate(x, y);
+          context.rotate(angle);
+          context.globalAlpha = pulse;
+          context.fillStyle = activeLevel === 2
+            ? '#ffc0a0'
+            : activeLevel === 3 ? '#c1f8ff' : '#ffd394';
+          context.shadowColor = activeLevel === 2
+            ? '#ef795f'
+            : activeLevel === 3 ? '#69dce9' : '#f19a4f';
+          context.shadowBlur = 7;
+          context.beginPath();
+          context.moveTo(4, 0);
+          context.lineTo(-3, -3);
+          context.lineTo(-1, 0);
+          context.lineTo(-3, 3);
+          context.closePath();
+          context.fill();
+          context.restore();
+        }
+      }
+    }
+  }
+
+  function drawExitFlask(time) {
+    const vaporTheme = activeLevel === 3;
+    const scale = clamp(width / 800, .65, 1.05);
+    const x = exitFlask.screenX;
+    const y = exitFlask.screenY + Math.sin(time * 2 + exitFlask.phase) * 2;
+    const pulse = .9 + .1 * Math.sin(time * 3.2 + exitFlask.phase);
+    const glow = context.createRadialGradient(x, y, 1, x, y, 35 * scale * pulse);
+    glow.addColorStop(0, vaporTheme ? 'rgba(177, 248, 255, .54)' : 'rgba(255, 202, 105, .52)');
+    glow.addColorStop(.42, vaporTheme ? 'rgba(51, 194, 216, .24)' : 'rgba(241, 135, 49, .2)');
+    glow.addColorStop(1, vaporTheme ? 'rgba(51, 194, 216, 0)' : 'rgba(241, 135, 49, 0)');
+    context.fillStyle = glow;
+    context.fillRect(x - 38 * scale, y - 38 * scale, 76 * scale, 76 * scale);
+
+    context.save();
+    context.translate(x, y);
+    context.scale(scale, scale);
+    context.globalAlpha = .86 + pulse * .14;
+    context.shadowColor = vaporTheme ? 'rgba(90, 225, 240, .94)' : 'rgba(255, 165, 70, .92)';
+    context.shadowBlur = 13;
+
+    context.beginPath();
+    context.moveTo(-4, -15);
+    context.lineTo(4, -15);
+    context.lineTo(4, -7);
+    context.lineTo(10, 2);
+    context.quadraticCurveTo(14, 8, 10, 13);
+    context.quadraticCurveTo(8, 16, 0, 16);
+    context.quadraticCurveTo(-8, 16, -10, 13);
+    context.quadraticCurveTo(-14, 8, -10, 2);
+    context.lineTo(-4, -7);
+    context.closePath();
+    const glass = context.createLinearGradient(-10, -12, 10, 12);
+    glass.addColorStop(0, vaporTheme ? 'rgba(226, 255, 255, .98)' : 'rgba(255, 235, 174, .96)');
+    glass.addColorStop(.4, vaporTheme ? 'rgba(87, 211, 225, .9)' : 'rgba(235, 157, 69, .88)');
+    glass.addColorStop(1, vaporTheme ? 'rgba(25, 86, 100, .98)' : 'rgba(111, 54, 29, .96)');
+    context.fillStyle = glass;
+    context.fill();
+    context.strokeStyle = vaporTheme ? 'rgba(207, 251, 255, .96)' : 'rgba(255, 222, 154, .92)';
+    context.lineWidth = 1.3;
+    context.stroke();
+
+    context.shadowBlur = 0;
+    context.fillStyle = vaporTheme ? 'rgba(103, 226, 239, .93)' : 'rgba(255, 201, 99, .9)';
+    context.beginPath();
+    context.moveTo(-9, 5);
+    context.quadraticCurveTo(0, 1, 9, 5);
+    context.lineTo(11, 12);
+    context.quadraticCurveTo(8, 15, 0, 15);
+    context.quadraticCurveTo(-8, 15, -11, 12);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = vaporTheme ? '#c8faff' : '#ffdb98';
+    context.fillRect(-5, -19, 10, 4);
+    context.strokeStyle = 'rgba(255, 244, 208, .88)';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(-3, -9);
+    context.lineTo(-6, -2);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawAmberGate(time) {
+    const x = gate.x;
+    const y = gate.y;
+    const gateWidth = gate.width;
+    const gateHeight = gate.height;
+    const progress = gate.openProgress;
+    const pulse = .5 + .5 * Math.sin(time * 2.8);
+    const glowAlpha = gateUnlocked ? .22 + pulse * .12 : .08 + pulse * .06 + gate.lockedFlash * .34;
+    const glow = context.createRadialGradient(
+      x + gateWidth / 2, y + gateHeight * .58, 1,
+      x + gateWidth / 2, y + gateHeight * .58, gateWidth * 1.8
+    );
+    glow.addColorStop(0, `rgba(255, 170, 72, ${glowAlpha})`);
+    glow.addColorStop(1, 'rgba(255, 125, 44, 0)');
+    context.fillStyle = glow;
+    context.fillRect(x - gateWidth, y - 10, gateWidth * 3, gateHeight + 20);
+
+    context.save();
+    const shake = gate.lockedFlash > 0 ? Math.sin(time * 68) * gate.lockedFlash * 2 : 0;
+    context.translate(shake, 0);
+
+    context.shadowColor = 'rgba(8, 5, 6, .9)';
+    context.shadowBlur = 12;
+    context.shadowOffsetX = 3;
+    context.shadowOffsetY = 5;
+    context.beginPath();
+    context.moveTo(x, y + gateHeight);
+    context.lineTo(x, y + gateHeight * .34);
+    context.quadraticCurveTo(x, y, x + gateWidth / 2, y);
+    context.quadraticCurveTo(x + gateWidth, y, x + gateWidth, y + gateHeight * .34);
+    context.lineTo(x + gateWidth, y + gateHeight);
+    context.closePath();
+    const frame = context.createLinearGradient(x, y, x + gateWidth, y + gateHeight);
+    frame.addColorStop(0, '#91694a');
+    frame.addColorStop(.42, '#543a2d');
+    frame.addColorStop(1, '#281b19');
+    context.fillStyle = frame;
+    context.fill();
+    context.shadowColor = 'transparent';
+    context.shadowBlur = 0;
+    context.shadowOffsetX = 0;
+    context.shadowOffsetY = 0;
+    context.strokeStyle = 'rgba(245, 196, 132, .56)';
+    context.lineWidth = 1;
+    context.stroke();
+
+    const inset = Math.max(2, Math.min(5, gateWidth * .14));
+    const innerX = x + inset;
+    const innerY = y + inset;
+    const innerWidth = gateWidth - inset * 2;
+    const innerHeight = gateHeight - inset;
+    context.beginPath();
+    context.moveTo(innerX, y + gateHeight);
+    context.lineTo(innerX, innerY + innerHeight * .35);
+    context.quadraticCurveTo(innerX, innerY, innerX + innerWidth / 2, innerY);
+    context.quadraticCurveTo(innerX + innerWidth, innerY, innerX + innerWidth, innerY + innerHeight * .35);
+    context.lineTo(innerX + innerWidth, y + gateHeight);
+    context.closePath();
+    const opening = context.createLinearGradient(0, innerY, 0, y + gateHeight);
+    opening.addColorStop(0, '#140d0e');
+    opening.addColorStop(1, '#080708');
+    context.fillStyle = opening;
+    context.fill();
+
+    if (progress > 0) {
+      context.fillStyle = `rgba(255, 175, 73, ${progress * .32})`;
+      context.fillRect(innerX + 1, innerY + innerHeight * .38, innerWidth - 2, innerHeight * .62);
+    }
+
+    const doorTop = innerY + innerHeight * .38;
+    const doorHeight = innerHeight * .62;
+    const doorWidth = innerWidth - 2;
+    const halfDoor = doorWidth / 2;
+    const slide = progress * doorWidth * .62;
+    context.save();
+    context.globalAlpha = 1 - progress * .45;
+    const panel = context.createLinearGradient(0, doorTop, 0, doorTop + doorHeight);
+    panel.addColorStop(0, '#e3a34f');
+    panel.addColorStop(.18, '#b36b37');
+    panel.addColorStop(1, '#673821');
+    for (let side = 0; side < 2; side += 1) {
+      const panelX = side === 0
+        ? innerX + 1 - slide
+        : innerX + 1 + halfDoor + slide;
+      context.fillStyle = panel;
+      context.fillRect(panelX, doorTop, halfDoor, doorHeight);
+      context.strokeStyle = 'rgba(255, 211, 139, .62)';
+      context.lineWidth = 1;
+      context.strokeRect(panelX + .5, doorTop + .5, Math.max(0, halfDoor - 1), doorHeight - 1);
+      context.strokeStyle = 'rgba(78, 42, 26, .64)';
+      context.beginPath();
+      context.moveTo(panelX + halfDoor * .5, doorTop + 4);
+      context.lineTo(panelX + halfDoor * .5, doorTop + doorHeight - 4);
+      context.stroke();
+    }
+    context.restore();
+
+    if (!gateUnlocked) {
+      context.fillStyle = `rgba(255, 219, 152, ${.55 + pulse * .4 + gate.lockedFlash * .25})`;
+      context.beginPath();
+      context.arc(x + gateWidth / 2 + shake, y + gateHeight * .58, Math.max(2, gateWidth * .06), 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function drawMotes(time) {
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    for (const mote of motes) {
+      const y = (mote.y + Math.sin(time * mote.drift + mote.phase) * 15 + height) % height;
+      const x = mote.x + Math.cos(time * mote.drift * .62 + mote.phase) * 8;
+      const flicker = .45 + .55 * Math.sin(time * 1.7 + mote.phase) ** 2;
+      context.fillStyle = mote.warmth
+        ? `rgba(255, 179, 91, ${.26 * flicker})`
+        : `rgba(233, 207, 176, ${.16 * flicker})`;
+      context.beginPath();
+      context.arc(x, y, mote.size * flicker, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function drawPlayer(time) {
+    context.save();
+    if (invulnerability > 0 && Math.floor(elapsed * 12) % 2 === 0) {
+      context.globalAlpha = .48;
+    }
+    const bob = started ? Math.sin(time * 5) * 1.6 : Math.sin(time * 2.2) * 1;
+    const x = player.x;
+    const y = player.y + bob;
+
+    const pool = context.createRadialGradient(x, y + 7, 1, x, y + 7, 97);
+    pool.addColorStop(0, 'rgba(247, 158, 70, .29)');
+    pool.addColorStop(.34, 'rgba(226, 116, 49, .12)');
+    pool.addColorStop(1, 'rgba(222, 115, 49, 0)');
+    context.fillStyle = pool;
+    context.fillRect(x - 100, y - 92, 200, 200);
+
+    if (heat > 0) {
+      const heatGlow = context.createRadialGradient(x + 7, y + 1, 1, x + 7, y + 1, 14 + heat * .2);
+      heatGlow.addColorStop(0, `rgba(255, ${Math.round(176 - heat * .55)}, 74, ${.25 + heat * .004})`);
+      heatGlow.addColorStop(1, 'rgba(255, 75, 35, 0)');
+      context.fillStyle = heatGlow;
+      context.fillRect(x - 20, y - 25, 55, 55);
+    }
+
+    const groundShadow = context.createRadialGradient(x, y + 22, 1, x, y + 22, 25);
+    groundShadow.addColorStop(0, 'rgba(9, 7, 8, .6)');
+    groundShadow.addColorStop(1, 'rgba(9, 7, 8, 0)');
+    context.fillStyle = groundShadow;
+    context.fillRect(x - 27, y + 4, 54, 38);
+
+    context.save();
+    context.translate(x, y);
+    context.fillStyle = '#2c1b19';
+    context.beginPath();
+    context.moveTo(-10, -2);
+    context.quadraticCurveTo(-16, 8, -11, 18);
+    context.lineTo(10, 18);
+    context.quadraticCurveTo(15, 6, 8, -2);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#70402d';
+    context.beginPath();
+    context.moveTo(-9, 2);
+    context.quadraticCurveTo(-5, 0, -3, 5);
+    context.lineTo(-5, 17);
+    context.lineTo(-12, 16);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#d7b18b';
+    context.beginPath();
+    context.ellipse(0, -8, 7, 8, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#34221e';
+    context.beginPath();
+    context.arc(0, -11, 7.5, Math.PI, Math.PI * 2);
+    context.lineTo(8, -7);
+    context.quadraticCurveTo(0, -10, -8, -5);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#f6c26f';
+    context.beginPath();
+    context.arc(7, 1, 2.8 + Math.sin(time * 8) * .35, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+    context.restore();
+  }
+
+  function drawDroplets(time) {
+    for (const droplet of droplets) {
+      if (droplet.collected) continue;
+      const bob = Math.sin(time * 1.8 + droplet.phase) * 4;
+      const x = droplet.screenX;
+      const y = droplet.screenY + bob;
+      const pulse = .9 + .1 * Math.sin(time * 3 + droplet.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, 28 * pulse);
+      glow.addColorStop(0, activeLevel === 3 ? 'rgba(167, 248, 255, .55)' : 'rgba(255, 190, 92, .48)');
+      glow.addColorStop(1, activeLevel === 3 ? 'rgba(58, 194, 216, 0)' : 'rgba(255, 143, 49, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - 30, y - 32, 60, 64);
+
+      context.save();
+      context.translate(x, y);
+      context.scale(pulse, pulse);
+      const sprite = context.createLinearGradient(-8, -14, 8, 13);
+      sprite.addColorStop(0, activeLevel === 3 ? '#f0ffff' : activeLevel === 2 ? '#ffe0bd' : '#fff0b0');
+      sprite.addColorStop(.28, activeLevel === 3 ? '#a4f5ff' : activeLevel === 2 ? '#ffac72' : '#ffc45f');
+      sprite.addColorStop(.68, activeLevel === 3 ? '#39bed1' : activeLevel === 2 ? '#d95f3f' : '#e78a32');
+      sprite.addColorStop(1, activeLevel === 3 ? '#155766' : activeLevel === 2 ? '#7c2d2b' : '#a84e24');
+      context.beginPath();
+      context.moveTo(0, -14);
+      context.bezierCurveTo(-3, -8, -12, 1, -11, 6);
+      context.bezierCurveTo(-11, 14, -5, 18, 0, 18);
+      context.bezierCurveTo(8, 18, 12, 12, 11, 6);
+      context.bezierCurveTo(10, 0, 3, -9, 0, -14);
+      context.closePath();
+      context.fillStyle = sprite;
+      context.fill();
+      context.strokeStyle = activeLevel === 3 ? 'rgba(202, 250, 255, .92)' : 'rgba(255, 224, 159, .76)';
+      context.lineWidth = 1;
+      context.stroke();
+      context.fillStyle = 'rgba(255, 248, 211, .9)';
+      context.beginPath();
+      context.ellipse(-4, 5, 1.5, 4, -.35, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+  }
+
+  function drawVaporCollectibles(time) {
+    if (activeLevel !== 3) return;
+    for (const mote of vaporCollectibles) {
+      if (mote.collected) continue;
+      const bob = Math.sin(time * 1.5 + mote.phase) * 5;
+      const x = mote.screenX + Math.sin(time * .7 + mote.phase) * 3;
+      const y = mote.screenY + bob;
+      const pulse = .9 + .1 * Math.sin(time * 2.8 + mote.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, 29 * pulse);
+      glow.addColorStop(0, 'rgba(190, 255, 255, .48)');
+      glow.addColorStop(.42, 'rgba(91, 224, 240, .24)');
+      glow.addColorStop(1, 'rgba(57, 187, 211, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - 31, y - 31, 62, 62);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(Math.sin(time * 1.1 + mote.phase) * .16);
+      context.scale(pulse, pulse);
+      context.globalAlpha = .78;
+      for (let wisp = 0; wisp < 3; wisp += 1) {
+        const offset = wisp - 1;
+        context.save();
+        context.translate(offset * 4, -offset * 3);
+        context.rotate(offset * .42 + Math.sin(time * 1.8 + mote.phase + wisp) * .12);
+        context.beginPath();
+        context.ellipse(0, 0, 5 + (wisp % 2), 3.2, 0, 0, Math.PI * 2);
+        context.fillStyle = wisp === 1 ? 'rgba(221, 255, 255, .9)' : 'rgba(112, 235, 246, .72)';
+        context.fill();
+        context.restore();
+      }
+      context.globalAlpha = .9;
+      context.strokeStyle = 'rgba(214, 255, 255, .86)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.arc(0, 0, 7, -.85, .55);
+      context.stroke();
+      context.restore();
+    }
+  }
+
+  function drawCoolantDrops(time) {
+    if (activeLevel !== 2) return;
+    for (const drop of coolantDrops) {
+      if (drop.collected) continue;
+      const bob = Math.sin(time * 2.2 + drop.phase) * 4;
+      const x = drop.screenX;
+      const y = drop.screenY + bob;
+      const pulse = .9 + .1 * Math.sin(time * 3.4 + drop.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, 31 * pulse);
+      glow.addColorStop(0, 'rgba(107, 220, 255, .58)');
+      glow.addColorStop(1, 'rgba(55, 167, 255, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - 34, y - 34, 68, 68);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(Math.sin(time * 1.4 + drop.phase) * .08);
+      context.scale(pulse, pulse);
+      const sprite = context.createLinearGradient(-8, -14, 8, 15);
+      sprite.addColorStop(0, '#f1ffff');
+      sprite.addColorStop(.28, '#91edff');
+      sprite.addColorStop(.68, '#38b8ec');
+      sprite.addColorStop(1, '#17698f');
+      context.beginPath();
+      context.moveTo(0, -14);
+      context.bezierCurveTo(-3, -8, -12, 1, -11, 6);
+      context.bezierCurveTo(-11, 14, -5, 18, 0, 18);
+      context.bezierCurveTo(8, 18, 12, 12, 11, 6);
+      context.bezierCurveTo(10, 0, 3, -9, 0, -14);
+      context.closePath();
+      context.fillStyle = sprite;
+      context.fill();
+      context.strokeStyle = 'rgba(199, 247, 255, .92)';
+      context.lineWidth = 1.2;
+      context.stroke();
+      context.fillStyle = 'rgba(255, 255, 255, .95)';
+      context.beginPath();
+      context.ellipse(-4, 5, 1.5, 4, -.35, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+  }
+
+  function drawPickupParticles() {
+    for (const particle of pickupParticles) {
+      const alpha = clamp(particle.life / particle.maxLife, 0, 1);
+      context.save();
+      context.globalAlpha = alpha;
+      context.fillStyle = particle.elixir
+        ? '#fff1ae'
+        : particle.vapor
+        ? '#b9fbff'
+        : particle.coolant ? '#8deeff' : particle.warmth ? '#ffd58c' : '#f09142';
+      if (particle.vapor || particle.elixir) {
+        context.shadowColor = particle.elixir ? 'rgba(255, 227, 139, .95)' : 'rgba(107, 235, 246, .9)';
+        context.shadowBlur = particle.elixir ? 12 : 9;
+      }
+      context.beginPath();
+      if (particle.elixir) {
+        context.moveTo(particle.x, particle.y - particle.size * alpha * 1.8);
+        context.lineTo(particle.x + particle.size * alpha, particle.y);
+        context.lineTo(particle.x, particle.y + particle.size * alpha * 1.8);
+        context.lineTo(particle.x - particle.size * alpha, particle.y);
+        context.closePath();
+      } else if (particle.vapor) {
+        context.ellipse(particle.x, particle.y, particle.size * alpha * 1.5, particle.size * alpha * .7, particle.angle, 0, Math.PI * 2);
+      } else {
+        context.arc(particle.x, particle.y, particle.size * alpha, 0, Math.PI * 2);
+      }
+      context.fill();
+      context.restore();
+    }
+  }
+
+  function spawnPickupBurst(x, y, coolant = false, vapor = false, elixir = false) {
+    const particleCount = elixir ? 28 : 18;
+    for (let i = 0; i < particleCount; i += 1) {
+      const angle = (Math.PI * 2 * i) / particleCount;
+      const speed = (elixir ? 48 : 35) + (i % 4) * (elixir ? 15 : 13);
+      pickupParticles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (elixir ? 20 : vapor ? 16 : 0),
+        size: elixir ? 2.5 + (i % 4) : vapor ? 2 + (i % 4) : 1.5 + (i % 3),
+        life: elixir ? 1.1 : vapor ? .8 : .65,
+        maxLife: elixir ? 1.1 : vapor ? .8 : .65,
+        warmth: i % 2 === 0,
+        coolant,
+        vapor,
+        elixir,
+        angle
+      });
+    }
+  }
+
+  function playCollectSoundPlaceholder() {
+    if (!window.AudioContext) return;
+    if (!audioContext) audioContext = new window.AudioContext();
+    if (audioContext.state === 'suspended') audioContext.resume();
+
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const volume = audioContext.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(660, now);
+    oscillator.frequency.exponentialRampToValueAtTime(990, now + .12);
+    volume.gain.setValueAtTime(.0001, now);
+    volume.gain.exponentialRampToValueAtTime(.13, now + .025);
+    volume.gain.exponentialRampToValueAtTime(.0001, now + .3);
+    oscillator.connect(volume);
+    volume.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + .31);
+  }
+
+  function collectDroplets() {
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+
+    for (const droplet of droplets) {
+      if (droplet.collected) continue;
+      const closestX = clamp(droplet.screenX, playerLeft, playerRight);
+      const closestY = clamp(droplet.screenY, playerTop, playerBottom);
+      const distanceX = droplet.screenX - closestX;
+      const distanceY = droplet.screenY - closestY;
+      if (distanceX * distanceX + distanceY * distanceY > 13 * 13) continue;
+
+      droplet.collected = true;
+      collectedCount += 1;
+      collectibleValue.textContent = `${collectedCount} / ${droplets.length}`;
+      spawnPickupBurst(droplet.screenX, droplet.screenY);
+      playCollectSoundPlaceholder();
+      checkGateRequirements();
+    }
+  }
+
+  function collectPureElixir() {
+    if (activeLevel !== 3 || !pureElixirSpawned || pureElixirCollected) return;
+    const elixir = activeLevelData.pureElixir;
+    const elixirX = elixir.x * width;
+    const elixirY = elixir.y * height;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+    const closestX = clamp(elixirX, playerLeft, playerRight);
+    const closestY = clamp(elixirY, playerTop, playerBottom);
+    const distanceX = elixirX - closestX;
+    const distanceY = elixirY - closestY;
+    if (distanceX * distanceX + distanceY * distanceY > 16 * 16) return;
+
+    pureElixirCollected = true;
+    pureElixirSpawnEffect = 0;
+    spawnPickupBurst(elixirX, elixirY, false, false, true);
+    updatePureElixirHud();
+    playCollectSoundPlaceholder();
+    checkGateRequirements();
+  }
+
+  function collectVaporMotes() {
+    if (activeLevel !== 3) return;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+
+    for (const mote of vaporCollectibles) {
+      if (mote.collected) continue;
+      const closestX = clamp(mote.screenX, playerLeft, playerRight);
+      const closestY = clamp(mote.screenY, playerTop, playerBottom);
+      const distanceX = mote.screenX - closestX;
+      const distanceY = mote.screenY - closestY;
+      if (distanceX * distanceX + distanceY * distanceY > 15 * 15) continue;
+      if (mote.gravityIndex !== undefined && gravityIndex !== mote.gravityIndex) {
+        showGravityRequirementFeedback('VAPOR MOTE', mote.gravityIndex);
+        continue;
+      }
+
+      mote.collected = true;
+      vaporCollectedCount += 1;
+      updateVaporHud();
+      spawnPickupBurst(mote.screenX, mote.screenY, false, true);
+      playCollectSoundPlaceholder();
+      if (vaporCollectedCount === vaporCollectibles.length) {
+        vaporFeedback = 'VAPOR CHARGED · FOLLOW CONDENSER ORDER';
+        vaporFeedbackTimer = 3;
+      }
+      updateObjectiveHud();
+      checkGateRequirements();
+    }
+  }
+
+  function collectCoolantDrops() {
+    if (activeLevel !== 2) return;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+
+    for (const drop of coolantDrops) {
+      if (drop.collected) continue;
+      const closestX = clamp(drop.screenX, playerLeft, playerRight);
+      const closestY = clamp(drop.screenY, playerTop, playerBottom);
+      const distanceX = drop.screenX - closestX;
+      const distanceY = drop.screenY - closestY;
+      if (distanceX * distanceX + distanceY * distanceY > 13 * 13) continue;
+
+      drop.collected = true;
+      coolantCollectedCount += 1;
+      const previousHeat = heat;
+      heat = clamp(heat - coolantCoolingAmount, 0, maxHeat);
+      coolantFeedbackCooledAmount = Math.round(previousHeat - heat);
+      coolantFeedbackTimer = 2.2;
+      spawnPickupBurst(drop.screenX, drop.screenY, true);
+      updateHeatHud();
+      updateCoolantHud();
+    }
+  }
+
+  function checkExitFlask() {
+    if (!gateUnlocked || gate.openProgress < 1 || collectedCount !== droplets.length || gameOver || levelComplete) return;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+    const closestX = clamp(exitFlask.screenX, playerLeft, playerRight);
+    const closestY = clamp(exitFlask.screenY, playerTop, playerBottom);
+    const distanceX = exitFlask.screenX - closestX;
+    const distanceY = exitFlask.screenY - closestY;
+    if (distanceX * distanceX + distanceY * distanceY <= exitFlask.radius * exitFlask.radius) {
+      completeLevel();
+    }
+  }
+
+  function overlapsWall(x, y, wall) {
+    const playerLeft = x - playerHalfWidth;
+    const playerRight = x + playerHalfWidth;
+    const playerTop = y - playerHalfHeight;
+    const playerBottom = y + playerHalfHeight;
+    return playerRight > wall.x &&
+      playerLeft < wall.x + wall.width &&
+      playerBottom > wall.y &&
+      playerTop < wall.y + wall.height;
+  }
+
+  function resolvePlayerOverlaps() {
+    for (const wall of collisionWalls) {
+      if (!overlapsWall(player.x, player.y, wall)) continue;
+      const horizontalPush = player.x < wall.x + wall.width / 2
+        ? wall.x - playerHalfWidth
+        : wall.x + wall.width + playerHalfWidth;
+      const verticalPush = player.y < wall.y + wall.height / 2
+        ? wall.y - playerHalfHeight
+        : wall.y + wall.height + playerHalfHeight;
+      if (Math.abs(horizontalPush - player.x) < Math.abs(verticalPush - player.y)) {
+        player.x = clamp(horizontalPush, playerHalfWidth + 1, width - playerHalfWidth - 1);
+      } else {
+        player.y = clamp(verticalPush, height * .25 + playerHalfHeight, height - playerHalfHeight - 33);
+      }
+      player.vx = 0;
+      player.vy = 0;
+    }
+  }
+
+  function movePlayerAxis(axis, delta) {
+    const isHorizontal = axis === 'x';
+    const velocityKey = isHorizontal ? 'vx' : 'vy';
+    const halfSize = isHorizontal ? playerHalfWidth : playerHalfHeight;
+    const min = isHorizontal ? halfSize + 1 : height * .25 + halfSize;
+    const max = isHorizontal ? width - halfSize - 1 : height - halfSize - 33;
+    const movement = player[velocityKey] * delta;
+    if (movement === 0) return;
+    const steps = Math.max(1, Math.ceil(Math.abs(movement) / 4));
+    const step = movement / steps;
+
+    for (let i = 0; i < steps; i += 1) {
+      const previousPosition = player[axis];
+      const requestedPosition = previousPosition + step;
+      player[axis] = clamp(requestedPosition, min, max);
+      const wall = collisionWalls.find((obstacle) => overlapsWall(player.x, player.y, obstacle));
+      if (wall) {
+        if (wall === gate) showLockedGateFeedback();
+        else if (wall.barrierIndex !== undefined) showBarrierFeedback(wall.barrierIndex);
+        player[axis] = isHorizontal
+          ? (step > 0 ? wall.x - halfSize : wall.x + wall.width + halfSize)
+          : (step > 0 ? wall.y - halfSize : wall.y + wall.height + halfSize);
+        player[axis] = clamp(player[axis], min, max);
+        player[velocityKey] = 0;
+        break;
+      }
+      if (player[axis] !== requestedPosition) {
+        player[velocityKey] = 0;
+        break;
+      }
+    }
+  }
+
+  function update(delta) {
+    invulnerability = Math.max(0, invulnerability - delta);
+    damageFlash = Math.max(0, damageFlash - delta);
+    screenShake = Math.max(0, screenShake - delta);
+    gravityShiftFlash = Math.max(0, gravityShiftFlash - delta);
+    if (coolantFeedbackTimer > 0) {
+      coolantFeedbackTimer = Math.max(0, coolantFeedbackTimer - delta);
+      if (coolantFeedbackTimer === 0) updateCoolantHud();
+    }
+    gate.lockedFlash = Math.max(0, gate.lockedFlash - delta);
+    if (gateFeedbackTimer > 0) {
+      gateFeedbackTimer = Math.max(0, gateFeedbackTimer - delta);
+      if (gateFeedbackTimer === 0 && !gateUnlocked) updateGateHud();
+    }
+    if (condenserFeedbackTimer > 0) {
+      condenserFeedbackTimer = Math.max(0, condenserFeedbackTimer - delta);
+      if (condenserFeedbackTimer === 0) updateObjectiveHud();
+    }
+    if (vaporFeedbackTimer > 0) {
+      vaporFeedbackTimer = Math.max(0, vaporFeedbackTimer - delta);
+      if (vaporFeedbackTimer === 0) updateObjectiveHud();
+    }
+    if (pressureFeedbackTimer > 0) {
+      pressureFeedbackTimer = Math.max(0, pressureFeedbackTimer - delta);
+      if (pressureFeedbackTimer === 0) {
+        updatePressureHud();
+        updateObjectiveHud();
+      }
+    }
+    if (gravityFeedbackTimer > 0) {
+      gravityFeedbackTimer = Math.max(0, gravityFeedbackTimer - delta);
+      if (gravityFeedbackTimer === 0) updateObjectiveHud();
+    }
+    for (let index = 0; index < controlValveEffects.length; index += 1) {
+      controlValveEffects[index] = Math.max(0, (controlValveEffects[index] || 0) - delta);
+    }
+    for (let index = 0; index < condenserActivationEffects.length; index += 1) {
+      condenserActivationEffects[index] = Math.max(0, (condenserActivationEffects[index] || 0) - delta);
+      condenserErrorEffects[index] = Math.max(0, (condenserErrorEffects[index] || 0) - delta);
+    }
+    pureElixirSpawnEffect = Math.max(0, pureElixirSpawnEffect - delta);
+    if (condenserSequenceErrorTimer > 0) {
+      condenserSequenceErrorTimer = Math.max(0, condenserSequenceErrorTimer - delta);
+      if (condenserSequenceErrorTimer === 0) updateCondenserHud();
+    }
+    if (gateUnlocked) gate.openProgress = Math.min(1, gate.openProgress + delta * 1.25);
+    for (let i = pickupParticles.length - 1; i >= 0; i -= 1) {
+      const particle = pickupParticles[i];
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      particle.vx *= Math.exp(-2.2 * delta);
+      particle.vy *= Math.exp(-2.2 * delta);
+      particle.life -= delta;
+      if (particle.life <= 0) pickupParticles.splice(i, 1);
+    }
+    if (!started || gameOver || levelComplete) return;
+    if (activeLevel === 2) {
+      gravityCycleElapsed += delta;
+      if (gravityCycleElapsed >= gravityShiftInterval) {
+        const shifts = Math.floor(gravityCycleElapsed / gravityShiftInterval);
+        gravityCycleElapsed %= gravityShiftInterval;
+        gravityIndex = (gravityIndex + shifts) % gravityDirections.length;
+        gravityShiftFlash = .42;
+      }
+      updateGravityHud();
+    }
+    updateResinHazards(delta);
+    updateFallingDrips(delta);
+    updateBarriers(delta);
+    let inputX = 0;
+    let inputY = 0;
+    if (keys.has('a') || keys.has('arrowleft')) inputX -= 1;
+    if (keys.has('d') || keys.has('arrowright')) inputX += 1;
+    if (keys.has('w') || keys.has('arrowup')) inputY -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) inputY += 1;
+    if (inputX && inputY) {
+      inputX *= Math.SQRT1_2;
+      inputY *= Math.SQRT1_2;
+    }
+
+    const vaporStreamContact = getVaporStreamAtPlayer();
+    const nextVaporStreamIndex = vaporStreamContact ? vaporStreamContact.index : -1;
+    if (nextVaporStreamIndex !== activeVaporStreamIndex) {
+      if (activeVaporStreamIndex >= 0) {
+        spawnVaporStreamContactParticles(activeLevelData.vaporStreams[activeVaporStreamIndex], false);
+      }
+      if (vaporStreamContact) spawnVaporStreamContactParticles(vaporStreamContact.stream, true);
+      activeVaporStreamIndex = nextVaporStreamIndex;
+    }
+
+    const acceleration = 1100;
+    const maxSpeed = 235;
+    const gravity = gravityDirections[gravityIndex];
+    const gravityField = getGravityFieldAtPlayer();
+    const gravityStrength = gravityField &&
+      (gravityField.gravityIndex === undefined || gravityField.gravityIndex === gravityIndex)
+      ? gravityField.strength
+      : 120;
+    player.vx += inputX * acceleration * delta;
+    player.vy += inputY * acceleration * delta;
+    if (vaporStreamContact) {
+      const directionLength = Math.hypot(vaporStreamContact.stream.directionX, vaporStreamContact.stream.directionY) || 1;
+      const streamForce = vaporStreamContact.stream.strength * delta;
+      player.vx += (vaporStreamContact.stream.directionX / directionLength) * streamForce;
+      player.vy += (vaporStreamContact.stream.directionY / directionLength) * streamForce;
+    }
+    player.vx += gravity.x * gravityStrength * delta;
+    player.vy += gravity.y * gravityStrength * delta;
+    if (!inputX) player.vx *= Math.exp(-7 * delta);
+    if (!inputY) player.vy *= Math.exp(-7 * delta);
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > maxSpeed) {
+      player.vx = (player.vx / speed) * maxSpeed;
+      player.vy = (player.vy / speed) * maxSpeed;
+    }
+
+    const previousX = player.x;
+    const previousY = player.y;
+    movePlayerAxis('x', delta);
+    movePlayerAxis('y', delta);
+    const distanceMoved = Math.hypot(player.x - previousX, player.y - previousY);
+    const previousNearbyCondenser = nearbyCondenser ? nearbyCondenser.index : -1;
+    const previousNearbyValve = nearbyControlValve ? nearbyControlValve.index : -1;
+    nearbyCondenser = getNearbyCondenser();
+    nearbyControlValve = getNearbyControlValve();
+    if ((nearbyCondenser ? nearbyCondenser.index : -1) !== previousNearbyCondenser ||
+      (nearbyControlValve ? nearbyControlValve.index : -1) !== previousNearbyValve) updateObjectiveHud();
+    if (delta > 0) {
+      const intentionalMovement = (inputX !== 0 || inputY !== 0) && distanceMoved > delta * 8;
+      const heatZone = getHeatZoneAtPlayer();
+      const condenser = getCondenserAtPlayer();
+      updateHeatZoneHud(heatZone || (condenser ? { condenser: true } : null));
+      const movementHeatRate = intentionalMovement
+        ? heatGainPerSecond
+        : -heatCoolPerSecond - (condenser ? condenser.coolingBonus : 0);
+      heat = clamp(heat + (movementHeatRate + (heatZone ? heatZone.heatRate : 0)) * delta, 0, maxHeat);
+    }
+
+    collectCoolantDrops();
+    updateHeatHud();
+    if (heat >= maxHeat) {
+      triggerGameOver();
+      return;
+    }
+
+    checkResinCollisions();
+    checkFallingDripCollisions();
+    collectDroplets();
+    collectVaporMotes();
+    collectPureElixir();
+    checkExitFlask();
+    if (levelComplete) return;
+    positionValue.textContent = `X ${(player.x / width * 100).toFixed(1).padStart(4, '0')} / Y ${(player.y / height * 100).toFixed(1).padStart(4, '0')}`;
+    depthValue.textContent = String(Math.max(1, Math.floor((player.y / height) * 3))).padStart(2, '0');
+  }
+
+  function frame(timestamp) {
+    const delta = lastTime ? Math.min((timestamp - lastTime) / 1000, .04) : 0;
+    lastTime = timestamp;
+    elapsed = timestamp / 1000;
+    update(delta);
+    drawCavern(elapsed);
+    window.requestAnimationFrame(frame);
+  }
+
+  function begin() {
+    if (started) return;
+    started = true;
+    startScreen.classList.add('is-hidden');
+    beginButton.blur();
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+      event.preventDefault();
+    }
+    if (key === 'enter' && !started) {
+      begin();
+      return;
+    }
+    if (key === 'enter' && gameOver) {
+      restartLevel();
+      return;
+    }
+    if (key === 'e' && !event.repeat && started && !gameOver && !levelComplete) {
+      interactWithNearbyMechanism();
+      return;
+    }
+    if (!gameOver && !levelComplete && started && movementKeys.includes(key) && !keys.has(key)) {
+      keys.add(key);
+      if (activeLevel !== 2) {
+        movementActions += 1;
+        if (movementActions === 5) {
+          movementActions = 0;
+          gravityIndex = (gravityIndex + 1) % gravityDirections.length;
+          gravityShiftFlash = .42;
+          gravityFeedback = `GRAVITY SHIFTED · ${gravityDirections[gravityIndex].label}`;
+          gravityFeedbackTimer = 1.8;
+          updateGravityHud();
+          updateObjectiveHud();
+        }
+      }
+    }
+  });
+  window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+  beginButton.addEventListener('click', begin);
+  restartButton.addEventListener('click', restartLevel);
+  completionProgressButton.addEventListener('click', activateCompletionProgress);
+  completionRestartButton.addEventListener('click', replayCompletedLevel);
+  level2StartButton.addEventListener('click', beginLevel2);
+  level2BackButton.addEventListener('click', returnToLevel1Results);
+  level3StartButton.addEventListener('click', beginLevel3);
+  level3BackButton.addEventListener('click', returnToLevel2Results);
+
+  resize();
+  updateLevelHud();
+  updateObjectiveHud();
+  updateCompletionActions();
+  window.requestAnimationFrame(frame);
+})();
