@@ -94,12 +94,6 @@
     throw new Error('Amber Alembic requires a browser with Canvas 2D support.');
   }
 
-  function returnToLevel3Results() {
-    level4TitleScreen.hidden = true;
-    completionScreen.hidden = false;
-    completionProgressButton.focus();
-  }
-
   function getCondenserSequence() {
     return activeLevelData.condenserSequence ||
       (activeLevelData.condensers || []).map((condenser, index) => index);
@@ -370,6 +364,12 @@
 
   function returnToLevel2Results() {
     level3TitleScreen.hidden = true;
+    completionScreen.hidden = false;
+    completionProgressButton.focus();
+  }
+
+  function returnToLevel3Results() {
+    level4TitleScreen.hidden = true;
     completionScreen.hidden = false;
     completionProgressButton.focus();
   }
@@ -768,7 +768,7 @@
 
   function drawResinHazards(time) {
     for (const hazard of resinHazards) {
-      const labyrinth = activeLevel === 2;
+      const labyrinth = activeLevel === 2 || activeLevel === 4;
       const pulse = .94 + .06 * Math.sin(time * 2.5 + hazard.phase);
       const x = hazard.screenX;
       const y = hazard.screenY;
@@ -1349,10 +1349,9 @@
     if (supportedPlatforms.length) {
       player.x = clamp(player.x, playerHalfWidth + 1, width - playerHalfWidth - 1);
       player.y = clamp(player.y, height * .25 + playerHalfHeight, height - playerHalfHeight - 33);
-      refreshCollisionWalls();
-      resolvePlayerOverlaps();
     }
     refreshCollisionWalls();
+    resolvePlayerOverlaps();
   }
 
   function resize() {
@@ -1562,7 +1561,7 @@
   }
 
   function updateResinHazards(delta) {
-    if (activeLevel !== 2) return;
+    if (activeLevel !== 2 && activeLevel !== 4) return;
     for (const hazard of resinHazards) {
       if (hazard.patrolMin === undefined) continue;
       const nextX = hazard.x + hazard.patrolDirection * hazard.patrolSpeed * delta;
@@ -3404,6 +3403,7 @@
       }
       updateGravityHud();
     }
+    updateMovingPlatforms(delta);
     updateResinHazards(delta);
     updateFallingDrips(delta);
     updateBarriers(delta);
@@ -3554,6 +3554,8 @@
   level2BackButton.addEventListener('click', returnToLevel1Results);
   level3StartButton.addEventListener('click', beginLevel3);
   level3BackButton.addEventListener('click', returnToLevel2Results);
+  level4StartButton.addEventListener('click', beginLevel4);
+  level4BackButton.addEventListener('click', returnToLevel3Results);
 
   resize();
   updateLevelHud();
