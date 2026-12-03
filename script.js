@@ -1633,7 +1633,7 @@
       screenShake = .38;
       spawnPickupBurst(player.x, player.y);
       if (activeLevel === 4) {
-        checkpointFeedback = `RESIN HIT · RECOVERED AT ${checkpointLabel}`;
+        checkpointFeedback = `${checkpointRecovery ? 'RESIN HIT' : 'HAZARD HIT'} · RECOVERED AT ${checkpointLabel}`;
         checkpointFeedbackTimer = 3;
         gravityFeedbackTimer = 0;
         updateObjectiveHud();
@@ -1952,22 +1952,23 @@
 
   function updatePuzzleCheckpoints() {
     if (activeLevel !== 4) return;
-    for (const [index, puzzleCheckpoint] of puzzleCheckpoints.entries()) {
-      if (puzzleCheckpoint.activated || collectedCount < puzzleCheckpoint.requiredDrops) continue;
-      const distance = Math.hypot(
-        player.x - puzzleCheckpoint.x * width,
-        player.y - puzzleCheckpoint.y * height
-      );
-      if (distance > Math.min(width, height) * .045) continue;
-      puzzleCheckpoint.activated = true;
-      checkpoint.x = puzzleCheckpoint.x;
-      checkpoint.y = puzzleCheckpoint.y;
-      checkpointLabel = `CAVERN CHECKPOINT ${String(index + 1).padStart(2, '0')}`;
-      checkpointFeedback = `${checkpointLabel} SAVED`;
-      checkpointFeedbackTimer = 3;
-      gravityFeedbackTimer = 0;
-      updateObjectiveHud();
-    }
+    const index = puzzleCheckpoints.findIndex((puzzleCheckpoint) => !puzzleCheckpoint.activated);
+    if (index < 0) return;
+    const puzzleCheckpoint = puzzleCheckpoints[index];
+    if (collectedCount < puzzleCheckpoint.requiredDrops) return;
+    const distance = Math.hypot(
+      player.x - puzzleCheckpoint.x * width,
+      player.y - puzzleCheckpoint.y * height
+    );
+    if (distance > Math.min(width, height) * .045) return;
+    puzzleCheckpoint.activated = true;
+    checkpoint.x = puzzleCheckpoint.x;
+    checkpoint.y = puzzleCheckpoint.y;
+    checkpointLabel = `CAVERN CHECKPOINT ${String(index + 1).padStart(2, '0')}`;
+    checkpointFeedback = `${checkpointLabel} SAVED`;
+    checkpointFeedbackTimer = 3;
+    gravityFeedbackTimer = 0;
+    updateObjectiveHud();
   }
 
   function getNearbyControlValve() {
@@ -2036,7 +2037,7 @@
         gravityFeedback = `SWITCH ${String(index + 1).padStart(2, '0')} · GRAVITY ALREADY ${gravityDirections[gravityIndex].label}`;
       } else {
         gravityIndex = gravitySwitch.gravityIndex;
-        gravityShiftFlash = .65;
+        gravityShiftFlash = .42;
         gravityFeedback = `GRAVITY SHIFTED · ${gravityDirections[gravityIndex].label}`;
       }
       resolvePlayerOverlaps();
@@ -2370,8 +2371,10 @@
 
   function drawPuzzleCheckpoints(time) {
     if (activeLevel !== 4) return;
+    const nextCheckpointIndex = puzzleCheckpoints.findIndex((puzzleCheckpoint) => !puzzleCheckpoint.activated);
     for (const [index, puzzleCheckpoint] of puzzleCheckpoints.entries()) {
-      if (!puzzleCheckpoint.activated && collectedCount < puzzleCheckpoint.requiredDrops) continue;
+      if (!puzzleCheckpoint.activated &&
+        (index !== nextCheckpointIndex || collectedCount < puzzleCheckpoint.requiredDrops)) continue;
       const x = puzzleCheckpoint.x * width;
       const y = puzzleCheckpoint.y * height;
       const radius = Math.max(9, Math.min(width, height) * .017);
@@ -2412,9 +2415,9 @@
 
   function drawGravityShiftCue() {
     if (gravityShiftFlash <= 0) return;
-    const progress = 1 - gravityShiftFlash / .42;
+    const progress = clamp(1 - gravityShiftFlash / .42, 0, 1);
     context.save();
-    context.globalAlpha = gravityShiftFlash / .42;
+    context.globalAlpha = clamp(gravityShiftFlash / .42, 0, 1);
     context.strokeStyle = 'rgba(181, 231, 255, .9)';
     context.lineWidth = 1.5;
     context.beginPath();
@@ -3600,7 +3603,7 @@
       if (activeLevel === 4) {
         if (collectedCount === droplets.length) {
           gravityPuzzleComplete = true;
-          gravityShiftFlash = .65;
+          gravityShiftFlash = .42;
           gravityFeedback = 'CAVERN PUZZLE COMPLETE · ALL SEALS ALIGNED';
           gravityFeedbackTimer = 4.5;
         } else {
