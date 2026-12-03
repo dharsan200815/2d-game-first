@@ -531,7 +531,7 @@
   function updateDripHud() {
     const activeIndex = fallingDrips.findIndex((drip) => drip.state === 'warning' || drip.state === 'falling');
     const activeDrip = activeIndex >= 0 ? fallingDrips[activeIndex] : null;
-    dripStatus.hidden = activeLevel !== 2 || !activeDrip;
+    dripStatus.hidden = (activeLevel !== 2 && activeLevel !== 4) || !activeDrip;
     const message = !activeDrip ? '' : activeDrip.state === 'warning'
       ? `RESIN DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALL IN ${Math.max(1, Math.ceil(activeDrip.warningRemaining))}S`
       : `RESIN DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALLING`;
@@ -868,7 +868,7 @@
   }
 
   function drawFallingDrips(time) {
-    if (activeLevel !== 2) return;
+    if (activeLevel !== 2 && activeLevel !== 4) return;
     for (const drip of fallingDrips) {
       const top = drip.startY * height;
       const bottom = drip.endY * height;
@@ -1188,6 +1188,11 @@
         { x: .34, y: .61, width: .13, height: .08, heatRate: 16, phase: .7 },
         { x: .57, y: .31, width: .12, height: .10, heatRate: 20, phase: 2.4 },
         { x: .77, y: .60, width: .12, height: .08, heatRate: 18, phase: 4.1 }
+      ],
+      fallingDrips: [
+        { x: .36, startY: .29, endY: .64, cycleDuration: 8, warningDuration: 1.3, fallDuration: .8, phaseOffset: 0 },
+        { x: .60, startY: .27, endY: .69, cycleDuration: 8, warningDuration: 1.3, fallDuration: .8, phaseOffset: 2.7 },
+        { x: .84, startY: .34, endY: .73, cycleDuration: 8, warningDuration: 1.3, fallDuration: .8, phaseOffset: 5.4 }
       ],
       hazards: [
         { x: .40, y: .63, phase: .6, patrolMin: .34, patrolMax: .48, patrolSpeed: .065, patrolDirection: 1 },
@@ -1580,7 +1585,7 @@
   }
 
   function checkFallingDripCollisions() {
-    if (activeLevel !== 2 || invulnerability > 0) return;
+    if ((activeLevel !== 2 && activeLevel !== 4) || invulnerability > 0) return;
     const playerLeft = player.x - 12;
     const playerRight = player.x + 12;
     const playerTop = player.y - 19;
@@ -1618,7 +1623,7 @@
   }
 
   function updateFallingDrips(delta) {
-    if (activeLevel !== 2) return;
+    if (activeLevel !== 2 && activeLevel !== 4) return;
     for (const drip of fallingDrips) {
       drip.elapsed += delta;
       const phase = (drip.elapsed + drip.phaseOffset) % drip.cycleDuration;
