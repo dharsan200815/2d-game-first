@@ -443,6 +443,7 @@ button { font: inherit; }
 
 .heat-meter.is-safe .heat-heading strong,
 .heat-meter.is-safe .heat-zone-label { color: #a9f0c4; }
+.heat-meter.is-safe .heat-heading strong { animation: none; }
 
 .coolant-status {
   display: block;
@@ -1352,6 +1353,7 @@ kbd {
   .gravity-status { width: 128px; }
   .barrier-status { width: 128px; }
   .drip-status { width: 128px; }
+  .safe-zone-status { width: 128px; }
   .gate-status {
     width: 128px;
     gap: 6px;

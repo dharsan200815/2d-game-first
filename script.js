@@ -252,7 +252,7 @@
       ? 'A QUIET PLACE, FAR BELOW'
       : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS'
         : activeLevel === 3 ? 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS'
-          : 'FOLLOW GRAVITY RUNES · RIDE THE PLATFORMS';
+          : 'SAFE ZONES COOL · BLOCK HAZARDS';
     hintInteractKey.hidden = activeLevel !== 3;
     hintInteractCopy.hidden = activeLevel !== 3;
     completionItemLabels.forEach((label, index) => {
