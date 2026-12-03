@@ -176,7 +176,7 @@
     gateStatus.classList.toggle('is-open', gateUnlocked);
     gateStatus.classList.toggle('is-blocked', !gateUnlocked && Boolean(message));
     gateStatusLabel.textContent = message || (gateUnlocked
-      ? 'GATE OPEN · EXIT READY'
+      ? activeLevel === 4 ? 'CAVERN PUZZLE COMPLETE · EXIT READY' : 'GATE OPEN · EXIT READY'
       : gateProgressLabel());
   }
 
@@ -194,6 +194,16 @@
     if (levelComplete) {
       objectiveValue.textContent = `LEVEL ${activeLevel} COMPLETE`;
       objectiveGuidance.textContent = 'AMBER FLASK RECOVERED';
+    } else if (activeLevel === 4 && gravityPuzzleComplete) {
+      objectiveValue.textContent = 'CAVERN PUZZLE COMPLETE';
+      objectiveGuidance.textContent = gateUnlocked ? 'EXIT PATH OPEN · REACH THE FLASK' : 'ALL GRAVITY SEALS ALIGNED';
+    } else if (activeLevel === 4) {
+      const nextDrop = droplets.find((droplet) => !droplet.collected);
+      const nextIndex = droplets.indexOf(nextDrop);
+      objectiveValue.textContent = `GRAVITY ROUTE · ${collectedCount}/${droplets.length}`;
+      objectiveGuidance.textContent = nextDrop
+        ? `SET ${gravityDirections[nextDrop.gravityIndex].label} · REACH DROP ${String(nextIndex + 1).padStart(2, '0')}`
+        : 'ALL SEALS ALIGNED';
     } else if (gateUnlocked) {
       objectiveValue.textContent = 'GATE OPEN · REACH EXIT FLASK';
       objectiveGuidance.textContent = hazardGuidance;
@@ -239,6 +249,9 @@
     if (activeLevel === 4 && !levelComplete && gravityFeedbackTimer > 0) {
       objectiveGuidance.textContent = gravityFeedback;
     }
+    if (activeLevel === 4 && !levelComplete && checkpointFeedbackTimer > 0) {
+      objectiveGuidance.textContent = checkpointFeedback;
+    }
     if (activeLevel === 3 && !levelComplete && pureElixirSpawned && !pureElixirCollected && !gateUnlocked) {
       objectiveGuidance.textContent = collectedCount === droplets.length
         ? 'PURE ELIXIR RELEASED · TOUCH IT TO OPEN THE EXIT'
@@ -257,7 +270,7 @@
       ? 'A QUIET PLACE, FAR BELOW'
       : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS'
         : activeLevel === 3 ? 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS'
-          : 'GRAVITY SWITCHES CHANGE DIRECTION · SAFE ZONES COOL';
+          : 'SHIFT GRAVITY · RIDE PLATFORMS · RECOVER DROPS IN ORDER';
     hintInteractKey.hidden = activeLevel !== 3 && activeLevel !== 4;
     hintInteractCopy.hidden = activeLevel !== 3 && activeLevel !== 4;
     hintInteractCopy.textContent = activeLevel === 4 ? 'NEAR SWITCH' : 'TO INTERACT';
@@ -458,7 +471,7 @@
     gate.lockedFlash = 0;
     gateFeedbackTimer = 0;
     refreshCollisionWalls();
-    updateGateHud('GATE OPEN · EXIT READY');
+    updateGateHud(activeLevel === 4 ? 'CAVERN PUZZLE COMPLETE · EXIT READY' : 'GATE OPEN · EXIT READY');
     updateObjectiveHud();
   }
 
@@ -593,7 +606,7 @@
         ? 'Every resin droplet is secured. You crossed the labyrinth, opened the amber gate, and reached the exit flask.'
         : activeLevel === 3
           ? 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.'
-          : 'Every amber drop is secured. You crossed the moving platforms, endured the shifting gravity, opened the gate, and reached the exit flask.';
+          : 'Every amber seal is aligned. You solved the gravity route, crossed the moving platforms, opened the gate, and reached the exit flask.';
     completionStatus.textContent = `LEVEL ${activeLevel} STATUS · COMPLETE`;
     scoreHazardsLabel.textContent = activeLevel === 3 ? 'VAPOR AVOIDANCE' : activeLevel === 4 ? 'CINDER AVOIDANCE' : 'RESIN AVOIDANCE';
     completionHitsLabel.textContent = activeLevel === 3 ? 'VAPOR HITS' : activeLevel === 4 ? 'CINDER HITS' : 'RESIN HITS';
@@ -612,6 +625,13 @@
 
   function restartLevel() {
     keys.clear();
+    checkpoint.x = activeLevelData.start.x;
+    checkpoint.y = activeLevelData.start.y;
+    checkpointLabel = 'CAVERN ENTRY';
+    for (const puzzleCheckpoint of puzzleCheckpoints) puzzleCheckpoint.activated = false;
+    gravityPuzzleComplete = false;
+    checkpointFeedback = '';
+    checkpointFeedbackTimer = 0;
     player.x = checkpoint.x * width;
     player.y = checkpoint.y * height;
     player.vx = 0;
@@ -780,6 +800,10 @@
     gravitySwitches = (levelData.gravitySwitches || []).map((gravitySwitch) => ({
       ...gravitySwitch,
       effect: 0
+    }));
+    puzzleCheckpoints = (levelData.puzzleCheckpoints || []).map((puzzleCheckpoint) => ({
+      ...puzzleCheckpoint,
+      activated: false
     }));
     resinHazards.splice(0, resinHazards.length, ...levelData.hazards.map((hazard) => ({
       ...hazard,
@@ -1209,11 +1233,15 @@
         { x: .68, y: .70, gravityIndex: 3, phase: 3.2 },
         { x: .78, y: .78, gravityIndex: 0, phase: 4.7 }
       ],
+      puzzleCheckpoints: [
+        { x: .53, y: .67, requiredDrops: 2, phase: .8 },
+        { x: .77, y: .76, requiredDrops: 3, phase: 2.9 }
+      ],
       droplets: [
-        { x: .20, y: .51, phase: .3 },
-        { x: .40, y: .31, phase: 1.7 },
-        { x: .66, y: .41, phase: 3.2 },
-        { x: .83, y: .72, phase: 4.9 }
+        { x: .20, y: .51, phase: .3, gravityIndex: 2 },
+        { x: .40, y: .31, phase: 1.7, gravityIndex: 1 },
+        { x: .66, y: .41, phase: 3.2, gravityIndex: 3 },
+        { x: .83, y: .72, phase: 4.9, gravityIndex: 0 }
       ],
       heatZones: [
         { x: .34, y: .61, width: .13, height: .08, heatRate: 16, phase: .7 },
@@ -1287,6 +1315,7 @@
   const activatedCondenserIndices = new Set();
   const condenserActivationEffects = [];
   const condenserErrorEffects = [];
+  let puzzleCheckpoints = [];
   let condenserSequenceProgress = 0;
   let condenserSequenceErrorTimer = 0;
   let pureElixirSpawned = false;
@@ -1302,6 +1331,10 @@
   let vaporFeedbackTimer = 0;
   let gravityFeedback = '';
   let gravityFeedbackTimer = 0;
+  let checkpointFeedback = '';
+  let checkpointFeedbackTimer = 0;
+  let checkpointLabel = 'CAVERN ENTRY';
+  let gravityPuzzleComplete = false;
   let nearbyCondenser = null;
   let nearbyControlValve = null;
   let nearbyGravitySwitch = null;
@@ -1590,6 +1623,7 @@
       player.y = checkpoint.y * height;
       player.vx = 0;
       player.vy = 0;
+      resolvePlayerOverlaps();
       if (health === 0) {
         health = maxHealth;
         updateHealthHud();
@@ -1598,6 +1632,12 @@
       damageFlash = .62;
       screenShake = .38;
       spawnPickupBurst(player.x, player.y);
+      if (activeLevel === 4) {
+        checkpointFeedback = `RESIN HIT · RECOVERED AT ${checkpointLabel}`;
+        checkpointFeedbackTimer = 3;
+        gravityFeedbackTimer = 0;
+        updateObjectiveHud();
+      }
     } else {
       resolvePlayerOverlaps();
     }
@@ -1778,6 +1818,7 @@
     drawStoneWalls();
     drawMovingPlatforms(time);
     drawGravitySwitches(time);
+    drawPuzzleCheckpoints(time);
     drawControlValves(time);
     drawCondenserMachines(time);
     drawVaporParticles(time);
@@ -1907,6 +1948,26 @@
       }
     });
     return nearest;
+  }
+
+  function updatePuzzleCheckpoints() {
+    if (activeLevel !== 4) return;
+    for (const [index, puzzleCheckpoint] of puzzleCheckpoints.entries()) {
+      if (puzzleCheckpoint.activated || collectedCount < puzzleCheckpoint.requiredDrops) continue;
+      const distance = Math.hypot(
+        player.x - puzzleCheckpoint.x * width,
+        player.y - puzzleCheckpoint.y * height
+      );
+      if (distance > Math.min(width, height) * .045) continue;
+      puzzleCheckpoint.activated = true;
+      checkpoint.x = puzzleCheckpoint.x;
+      checkpoint.y = puzzleCheckpoint.y;
+      checkpointLabel = `CAVERN CHECKPOINT ${String(index + 1).padStart(2, '0')}`;
+      checkpointFeedback = `${checkpointLabel} SAVED`;
+      checkpointFeedbackTimer = 3;
+      gravityFeedbackTimer = 0;
+      updateObjectiveHud();
+    }
   }
 
   function getNearbyControlValve() {
@@ -2302,6 +2363,48 @@
       context.fillStyle = nearby ? '#fff0c7' : '#e5b57c';
       context.textAlign = 'center';
       context.textBaseline = 'middle';
+      context.fillText(label, x, y - radius - 10);
+      context.restore();
+    }
+  }
+
+  function drawPuzzleCheckpoints(time) {
+    if (activeLevel !== 4) return;
+    for (const [index, puzzleCheckpoint] of puzzleCheckpoints.entries()) {
+      if (!puzzleCheckpoint.activated && collectedCount < puzzleCheckpoint.requiredDrops) continue;
+      const x = puzzleCheckpoint.x * width;
+      const y = puzzleCheckpoint.y * height;
+      const radius = Math.max(9, Math.min(width, height) * .017);
+      const pulse = .5 + .5 * Math.sin(time * 2.4 + puzzleCheckpoint.phase);
+      const color = puzzleCheckpoint.activated ? '160, 255, 213' : '190, 240, 255';
+      const glow = context.createRadialGradient(x, y, 1, x, y, radius * 2.8);
+      glow.addColorStop(0, `rgba(${color}, ${.2 + pulse * .16})`);
+      glow.addColorStop(1, `rgba(${color}, 0)`);
+      context.fillStyle = glow;
+      context.fillRect(x - radius * 3, y - radius * 3, radius * 6, radius * 6);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(Math.PI / 4);
+      context.fillStyle = puzzleCheckpoint.activated ? 'rgba(32, 92, 75, .9)' : 'rgba(33, 70, 81, .78)';
+      context.fillRect(-radius * .72, -radius * .72, radius * 1.44, radius * 1.44);
+      context.strokeStyle = `rgba(${color}, ${.52 + pulse * .35})`;
+      context.lineWidth = 1.5;
+      context.strokeRect(-radius * .72, -radius * .72, radius * 1.44, radius * 1.44);
+      context.restore();
+
+      context.save();
+      context.fillStyle = puzzleCheckpoint.activated ? '#d9fff0' : '#c9f5ff';
+      context.font = 'bold 8px "DM Mono", monospace';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(puzzleCheckpoint.activated ? '✓' : `C${index + 1}`, x, y);
+      const label = puzzleCheckpoint.activated ? 'CHECKPOINT SAVED' : 'TOUCH TO SAVE';
+      context.font = '6px "DM Mono", monospace';
+      const labelWidth = context.measureText(label).width + 8;
+      context.fillStyle = 'rgba(8, 24, 29, .86)';
+      context.fillRect(x - labelWidth / 2, y - radius - 15, labelWidth, 10);
+      context.fillStyle = puzzleCheckpoint.activated ? '#caffeb' : '#c4eff8';
       context.fillText(label, x, y - radius - 10);
       context.restore();
     }
@@ -3245,6 +3348,7 @@
   }
 
   function drawDroplets(time) {
+    const nextPuzzleDrop = activeLevel === 4 ? droplets.find((droplet) => !droplet.collected) : null;
     for (const droplet of droplets) {
       if (droplet.collected) continue;
       const bob = Math.sin(time * 1.8 + droplet.phase) * 4;
@@ -3282,6 +3386,25 @@
       context.ellipse(-4, 5, 1.5, 4, -.35, 0, Math.PI * 2);
       context.fill();
       context.restore();
+
+      if (activeLevel === 4 && droplet.gravityIndex !== undefined) {
+        const isNext = droplet === nextPuzzleDrop;
+        const badgeY = y + 25;
+        context.save();
+        context.fillStyle = 'rgba(25, 16, 11, .9)';
+        context.beginPath();
+        context.arc(x, badgeY, 8, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = isNext ? '#ffe4a8' : 'rgba(229, 181, 124, .62)';
+        context.lineWidth = isNext ? 1.5 : 1;
+        context.stroke();
+        context.fillStyle = isNext ? '#fff0c7' : '#e5b57c';
+        context.font = 'bold 10px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(['↓', '←', '↑', '→'][droplet.gravityIndex], x, badgeY);
+        context.restore();
+      }
     }
   }
 
@@ -3447,20 +3570,46 @@
     const playerRight = player.x + 12;
     const playerTop = player.y - 19;
     const playerBottom = player.y + 18;
+    const nextPuzzleDropIndex = activeLevel === 4
+      ? droplets.findIndex((droplet) => !droplet.collected)
+      : -1;
 
-    for (const droplet of droplets) {
+    for (const [index, droplet] of droplets.entries()) {
       if (droplet.collected) continue;
       const closestX = clamp(droplet.screenX, playerLeft, playerRight);
       const closestY = clamp(droplet.screenY, playerTop, playerBottom);
       const distanceX = droplet.screenX - closestX;
       const distanceY = droplet.screenY - closestY;
       if (distanceX * distanceX + distanceY * distanceY > 13 * 13) continue;
+      if (activeLevel === 4 && index !== nextPuzzleDropIndex) {
+        gravityFeedback = `RECOVER DROP ${String(nextPuzzleDropIndex + 1).padStart(2, '0')} FIRST`;
+        gravityFeedbackTimer = 2.4;
+        updateObjectiveHud();
+        continue;
+      }
+      if (activeLevel === 4 && gravityIndex !== droplet.gravityIndex) {
+        showGravityRequirementFeedback(`DROP ${String(index + 1).padStart(2, '0')}`, droplet.gravityIndex);
+        continue;
+      }
 
       droplet.collected = true;
       collectedCount += 1;
       collectibleValue.textContent = `${collectedCount} / ${droplets.length}`;
       spawnPickupBurst(droplet.screenX, droplet.screenY);
       playCollectSoundPlaceholder();
+      if (activeLevel === 4) {
+        if (collectedCount === droplets.length) {
+          gravityPuzzleComplete = true;
+          gravityShiftFlash = .65;
+          gravityFeedback = 'CAVERN PUZZLE COMPLETE · ALL SEALS ALIGNED';
+          gravityFeedbackTimer = 4.5;
+        } else {
+          const nextDroplet = droplets.find((next) => !next.collected);
+          gravityFeedback = `SEAL ${String(index + 1).padStart(2, '0')} ALIGNED · NEXT ${gravityDirections[nextDroplet.gravityIndex].label}`;
+          gravityFeedbackTimer = 2.4;
+        }
+        updateObjectiveHud();
+      }
       checkGateRequirements();
     }
   }
@@ -3659,6 +3808,10 @@
       gravityFeedbackTimer = Math.max(0, gravityFeedbackTimer - delta);
       if (gravityFeedbackTimer === 0) updateObjectiveHud();
     }
+    if (checkpointFeedbackTimer > 0) {
+      checkpointFeedbackTimer = Math.max(0, checkpointFeedbackTimer - delta);
+      if (checkpointFeedbackTimer === 0) updateObjectiveHud();
+    }
     for (let index = 0; index < controlValveEffects.length; index += 1) {
       controlValveEffects[index] = Math.max(0, (controlValveEffects[index] || 0) - delta);
     }
@@ -3802,6 +3955,7 @@
     checkResinCollisions();
     checkFallingDripCollisions();
     collectDroplets();
+    updatePuzzleCheckpoints();
     collectVaporMotes();
     collectPureElixir();
     checkExitFlask();
