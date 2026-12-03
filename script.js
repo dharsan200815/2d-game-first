@@ -260,7 +260,7 @@
           : 'GRAVITY SWITCHES CHANGE DIRECTION · SAFE ZONES COOL';
     hintInteractKey.hidden = activeLevel !== 3 && activeLevel !== 4;
     hintInteractCopy.hidden = activeLevel !== 3 && activeLevel !== 4;
-    if (activeLevel === 4) hintInteractCopy.textContent = 'NEAR SWITCH';
+    hintInteractCopy.textContent = activeLevel === 4 ? 'NEAR SWITCH' : 'TO INTERACT';
     completionItemLabels.forEach((label, index) => {
       const itemName = activeLevel === 1 || activeLevel === 4 ? 'Amber' : activeLevel === 2 ? 'Resin' : 'Condensate';
       label.textContent = `${itemName} drop ${String(index + 1).padStart(2, '0')}`;
@@ -2272,6 +2272,7 @@
       context.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
       context.stroke();
       context.setLineDash([]);
+      context.rotate(-(time * .35 + effect * Math.PI * 2));
       context.fillStyle = '#fff0c7';
       context.font = 'bold 12px sans-serif';
       context.textAlign = 'center';
