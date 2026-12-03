@@ -11,6 +11,7 @@
   const vaporCount = document.getElementById('vapor-count');
   const vaporValue = document.getElementById('vapor-value');
   const pureElixirCount = document.getElementById('pure-elixir-count');
+  const pureElixirLabel = document.getElementById('pure-elixir-label');
   const pureElixirValue = document.getElementById('pure-elixir-value');
   const stationProgress = document.getElementById('station-progress');
   const stationProgressValue = document.getElementById('station-progress-value');
@@ -105,6 +106,10 @@
     return getCondenserSequence().indexOf(stationIndex) + 1;
   }
 
+  function getCollectedEscapeElixirCount() {
+    return escapeElixirs.filter((elixir) => elixir.collected).length;
+  }
+
   function getVaporStreamAtPlayer() {
     if (activeLevel !== 3) return null;
     const playerLeft = player.x - playerHalfWidth;
@@ -176,11 +181,14 @@
     gateStatus.classList.toggle('is-open', gateUnlocked);
     gateStatus.classList.toggle('is-blocked', !gateUnlocked && Boolean(message));
     gateStatusLabel.textContent = message || (gateUnlocked
-      ? activeLevel === 4 ? 'CAVERN PUZZLE COMPLETE · EXIT READY' : 'GATE OPEN · EXIT READY'
+      ? activeLevel === 4 ? 'ESCAPE ROUTE CLEAR · EXIT READY' : 'GATE OPEN · EXIT READY'
       : gateProgressLabel());
   }
 
   function gateProgressLabel() {
+    if (activeLevel === 4) {
+      return `GATE SEALED · D${collectedCount}/${droplets.length} E${getCollectedEscapeElixirCount()}/${escapeElixirs.length}`;
+    }
     if (activeLevel !== 3) return `GATE SEALED · ${collectedCount}/${droplets.length} DROPS`;
     return `GATE SEALED · D${collectedCount}/${droplets.length} V${vaporCollectedCount}/${vaporCollectibles.length} C${activatedCondenserIndices.size}/${activeLevelData.condensers.length} E${pureElixirCollected ? 1 : 0}/1`;
   }
@@ -195,8 +203,15 @@
       objectiveValue.textContent = `LEVEL ${activeLevel} COMPLETE`;
       objectiveGuidance.textContent = 'AMBER FLASK RECOVERED';
     } else if (activeLevel === 4 && gravityPuzzleComplete) {
-      objectiveValue.textContent = 'CAVERN PUZZLE COMPLETE';
-      objectiveGuidance.textContent = gateUnlocked ? 'EXIT PATH OPEN · REACH THE FLASK' : 'ALL GRAVITY SEALS ALIGNED';
+      const elixirCount = getCollectedEscapeElixirCount();
+      if (elixirCount < escapeElixirs.length) {
+        const nextElixirIndex = escapeElixirs.findIndex((elixir) => !elixir.collected);
+        objectiveValue.textContent = `ESCAPE ELIXIRS · ${elixirCount}/${escapeElixirs.length}`;
+        objectiveGuidance.textContent = `CROSS HOT RESIN LANE · RECOVER ELIXIR ${String(nextElixirIndex + 1).padStart(2, '0')}`;
+      } else {
+        objectiveValue.textContent = 'ESCAPE ROUTE CLEAR';
+        objectiveGuidance.textContent = 'GATE OPEN · REACH THE EXIT FLASK';
+      }
     } else if (activeLevel === 4) {
       const nextDrop = droplets.find((droplet) => !droplet.collected);
       const nextIndex = droplets.indexOf(nextDrop);
@@ -293,14 +308,24 @@
   }
 
   function updatePureElixirHud() {
-    const visible = activeLevel === 3 && pureElixirSpawned;
+    const escapeElixirCount = getCollectedEscapeElixirCount();
+    const isEscapeRoute = activeLevel === 4;
+    const visible = (activeLevel === 3 && pureElixirSpawned) || isEscapeRoute;
+    const isCollected = isEscapeRoute
+      ? escapeElixirs.length > 0 && escapeElixirCount === escapeElixirs.length
+      : pureElixirCollected;
     pureElixirCount.hidden = !visible;
-    pureElixirCount.classList.toggle('is-ready', visible && !pureElixirCollected);
-    pureElixirCount.classList.toggle('is-collected', visible && pureElixirCollected);
-    pureElixirValue.textContent = pureElixirCollected ? 'SECURED' : 'READY';
+    pureElixirLabel.textContent = isEscapeRoute ? 'ESCAPE ELIXIRS' : 'PURE ELIXIR';
+    pureElixirCount.classList.toggle('is-ready', visible && !isCollected);
+    pureElixirCount.classList.toggle('is-collected', visible && isCollected);
+    pureElixirValue.textContent = isEscapeRoute
+      ? `${escapeElixirCount} / ${escapeElixirs.length}`
+      : pureElixirCollected ? 'SECURED' : 'READY';
     pureElixirCount.setAttribute(
       'aria-label',
-      pureElixirCollected ? 'Pure elixir collected' : visible ? 'Pure elixir available to collect' : 'Pure elixir not yet available'
+      isEscapeRoute
+        ? `Escape elixirs collected: ${escapeElixirCount} of ${escapeElixirs.length}`
+        : pureElixirCollected ? 'Pure elixir collected' : visible ? 'Pure elixir available to collect' : 'Pure elixir not yet available'
     );
   }
 
@@ -464,14 +489,16 @@
     if (collectedCount < droplets.length ||
       (activeLevel === 3 && (vaporCollectedCount < vaporCollectibles.length ||
         activatedCondenserIndices.size < activeLevelData.condensers.length ||
-        !pureElixirCollected))) return;
+        !pureElixirCollected)) ||
+      (activeLevel === 4 && (!gravityPuzzleComplete ||
+        getCollectedEscapeElixirCount() < escapeElixirs.length))) return;
     if (gateUnlocked) return;
     gateUnlocked = true;
     gate.openProgress = 0;
     gate.lockedFlash = 0;
     gateFeedbackTimer = 0;
     refreshCollisionWalls();
-    updateGateHud(activeLevel === 4 ? 'CAVERN PUZZLE COMPLETE · EXIT READY' : 'GATE OPEN · EXIT READY');
+    updateGateHud(activeLevel === 4 ? 'ESCAPE ROUTE CLEAR · EXIT READY' : 'GATE OPEN · EXIT READY');
     updateObjectiveHud();
   }
 
@@ -479,7 +506,9 @@
     if (collectedCount === droplets.length &&
       (activeLevel !== 3 || (vaporCollectedCount === vaporCollectibles.length &&
         activatedCondenserIndices.size === activeLevelData.condensers.length &&
-        pureElixirCollected))) {
+        pureElixirCollected)) &&
+      (activeLevel !== 4 || (gravityPuzzleComplete &&
+        getCollectedEscapeElixirCount() === escapeElixirs.length))) {
       unlockGate();
     } else {
       updateGateHud();
@@ -606,7 +635,7 @@
         ? 'Every resin droplet is secured. You crossed the labyrinth, opened the amber gate, and reached the exit flask.'
         : activeLevel === 3
           ? 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.'
-          : 'Every amber seal is aligned. You solved the gravity route, crossed the moving platforms, opened the gate, and reached the exit flask.';
+          : 'All four gravity seals were aligned, both escape elixirs recovered, and the final resin lane crossed. You opened the gate and reached the exit flask.';
     completionStatus.textContent = `LEVEL ${activeLevel} STATUS · COMPLETE`;
     scoreHazardsLabel.textContent = activeLevel === 3 ? 'VAPOR AVOIDANCE' : activeLevel === 4 ? 'CINDER AVOIDANCE' : 'RESIN AVOIDANCE';
     completionHitsLabel.textContent = activeLevel === 3 ? 'VAPOR HITS' : activeLevel === 4 ? 'CINDER HITS' : 'RESIN HITS';
@@ -652,6 +681,7 @@
     targetEnvironmentRotation = 0;
     displayedGravityTimer = '';
     collectedCount = 0;
+    for (const elixir of escapeElixirs) elixir.collected = false;
     vaporCollectedCount = 0;
     pureElixirSpawned = false;
     pureElixirCollected = false;
@@ -760,6 +790,10 @@
     checkpoint.x = levelData.start.x;
     checkpoint.y = levelData.start.y;
     droplets.splice(0, droplets.length, ...levelData.droplets.map((droplet) => ({ ...droplet, collected: false })));
+    escapeElixirs = (levelData.escapeElixirs || []).map((elixir) => ({
+      ...elixir,
+      collected: false
+    }));
     vaporCollectibles = (levelData.vaporCollectibles || []).map((mote) => ({ ...mote, collected: false }));
     coolantDrops = (levelData.coolantDrops || []).map((drop) => ({ ...drop, collected: false }));
     coolantCollectedCount = 0;
@@ -1243,6 +1277,10 @@
         { x: .66, y: .41, phase: 3.2, gravityIndex: 3 },
         { x: .83, y: .72, phase: 4.9, gravityIndex: 0 }
       ],
+          escapeElixirs: [
+            { x: .86, y: .62, phase: .9 },
+            { x: .86, y: .40, phase: 2.8 }
+          ],
       heatZones: [
         { x: .34, y: .61, width: .13, height: .08, heatRate: 16, phase: .7 },
         { x: .57, y: .31, width: .12, height: .10, heatRate: 20, phase: 2.4 },
@@ -1316,6 +1354,7 @@
   const condenserActivationEffects = [];
   const condenserErrorEffects = [];
   let puzzleCheckpoints = [];
+  let escapeElixirs = [];
   let condenserSequenceProgress = 0;
   let condenserSequenceErrorTimer = 0;
   let pureElixirSpawned = false;
