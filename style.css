@@ -582,6 +582,16 @@ button { font: inherit; }
   letter-spacing: .06em;
 }
 
+.gravity-surface-label {
+  color: #f0b765;
+  font-size: 6px;
+  letter-spacing: .045em;
+  text-shadow: 0 0 7px rgba(255, 171, 75, .6);
+}
+
+.gravity-surface-label[hidden] { display: none; }
+.gravity-status.is-surface strong { color: #ffd28b; text-shadow: 0 0 9px rgba(255, 171, 75, .72); }
+
 .gravity-control-note {
   color: #9acbd2;
   font-size: 6px;

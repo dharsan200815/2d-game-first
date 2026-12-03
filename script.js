@@ -35,6 +35,7 @@
   const gravityValue = document.getElementById('gravity-value');
   const gravityStatus = document.getElementById('gravity-status');
   const gravityTimer = document.getElementById('gravity-timer');
+  const gravitySurfaceLabel = document.getElementById('gravity-surface-label');
   const gravityControlNote = document.getElementById('gravity-control-note');
   const barrierStatus = document.getElementById('barrier-status');
   const dripStatus = document.getElementById('drip-status');
@@ -124,11 +125,20 @@
   }
 
   function updateGravityHud() {
-    gravityValue.textContent = gravityDirections[gravityIndex].label;
+    const activeSurface = activeLevel === 4 ? getGravityFieldAtPlayer() : null;
+    const effectiveGravityIndex = activeSurface && activeSurface.gravityIndex !== undefined
+      ? activeSurface.gravityIndex
+      : gravityIndex;
+    gravityValue.textContent = gravityDirections[effectiveGravityIndex].label;
     const timedGravity = activeLevel === 2;
     gravityStatus.classList.toggle('is-timed', timedGravity);
+    gravityStatus.classList.toggle('is-surface', Boolean(activeSurface));
     gravityTimer.hidden = !timedGravity;
+    gravitySurfaceLabel.hidden = !activeSurface;
     gravityControlNote.hidden = activeLevel !== 3 && activeLevel !== 4;
+    if (activeLevel === 4) {
+      gravityControlNote.textContent = activeSurface ? 'LOCAL GRAVITY · INPUT READY' : 'TAP MOVE 5X TO SHIFT';
+    }
     const timerText = timedGravity
       ? `NEXT SHIFT IN ${Math.max(1, Math.ceil(gravityShiftInterval - gravityCycleElapsed))}S`
       : '';
@@ -241,7 +251,7 @@
       ? 'A QUIET PLACE, FAR BELOW'
       : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS'
         : activeLevel === 3 ? 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS'
-          : 'GRAVITY SHIFTS EVERY 5 MOVES · RIDE THE PLATFORMS';
+          : 'FOLLOW GRAVITY RUNES · RIDE THE PLATFORMS';
     hintInteractKey.hidden = activeLevel !== 3;
     hintInteractCopy.hidden = activeLevel !== 3;
     completionItemLabels.forEach((label, index) => {
@@ -1160,6 +1170,12 @@
         { x: .59, y: .62, width: .12, height: .025, axis: 'y', range: .12, speed: .54, phase: 1.7 },
         { x: .80, y: .35, width: .11, height: .025, axis: 'x', range: .055, speed: .72, phase: 2.8 }
       ],
+      gravityFields: [
+        { x: .15, y: .52, width: .12, height: .07, strength: 420, gravityIndex: 2 },
+        { x: .38, y: .32, width: .10, height: .07, strength: 420, gravityIndex: 1 },
+        { x: .59, y: .50, width: .12, height: .09, strength: 460, gravityIndex: 3 },
+        { x: .77, y: .50, width: .11, height: .08, strength: 420, gravityIndex: 0 }
+      ],
       droplets: [
         { x: .20, y: .51, phase: .3 },
         { x: .40, y: .31, phase: 1.7 },
@@ -1745,7 +1761,7 @@
   }
 
   function getGravityFieldAtPlayer() {
-    if (activeLevel !== 2 && activeLevel !== 3) return null;
+    if (activeLevel !== 2 && activeLevel !== 3 && activeLevel !== 4) return null;
     return (activeLevelData.gravityFields || []).find((field) => {
       const left = field.x * width;
       const top = field.y * height;
@@ -1985,39 +2001,59 @@
   }
 
   function drawGravityFields(time) {
-    if (activeLevel !== 2 && activeLevel !== 3) return;
-    for (const field of activeLevelData.gravityFields) {
+    if (activeLevel !== 2 && activeLevel !== 3 && activeLevel !== 4) return;
+    for (const field of activeLevelData.gravityFields || []) {
       const x = field.x * width;
       const y = field.y * height;
       const fieldWidth = field.width * width;
       const fieldHeight = field.height * height;
       const isActive = player.x >= x && player.x <= x + fieldWidth &&
         player.y >= y && player.y <= y + fieldHeight;
-      const directionAligned = field.gravityIndex === undefined || field.gravityIndex === gravityIndex;
+      const localSurface = activeLevel === 4 && field.gravityIndex !== undefined;
+      const directionAligned = localSurface || field.gravityIndex === undefined || field.gravityIndex === gravityIndex;
       const shimmer = .5 + .5 * Math.sin(time * 2.4 + x * .01);
       context.save();
-      context.fillStyle = isActive && directionAligned
-        ? `rgba(97, 181, 220, ${.1 + shimmer * .04})`
-        : isActive
-          ? 'rgba(204, 150, 104, .07)'
-          : 'rgba(97, 181, 220, .045)';
+      context.fillStyle = localSurface
+        ? isActive
+          ? `rgba(238, 157, 69, ${.15 + shimmer * .08})`
+          : `rgba(205, 124, 54, ${.06 + shimmer * .025})`
+        : isActive && directionAligned
+          ? `rgba(97, 181, 220, ${.1 + shimmer * .04})`
+          : isActive
+            ? 'rgba(204, 150, 104, .07)'
+            : 'rgba(97, 181, 220, .045)';
       context.fillRect(x, y, fieldWidth, fieldHeight);
-      context.strokeStyle = isActive && directionAligned
-        ? `rgba(157, 221, 246, ${.4 + shimmer * .3})`
-        : field.gravityIndex !== undefined && !directionAligned
-          ? 'rgba(224, 172, 124, .34)'
-          : 'rgba(134, 194, 221, .28)';
+      context.strokeStyle = localSurface
+        ? `rgba(255, 190, 104, ${isActive ? .72 + shimmer * .2 : .38 + shimmer * .16})`
+        : isActive && directionAligned
+          ? `rgba(157, 221, 246, ${.4 + shimmer * .3})`
+          : field.gravityIndex !== undefined && !directionAligned
+            ? 'rgba(224, 172, 124, .34)'
+            : 'rgba(134, 194, 221, .28)';
       context.lineWidth = isActive ? 1.4 : 1;
-      context.setLineDash([4, 6]);
-      context.lineDashOffset = -time * 7;
+      context.setLineDash(localSurface ? [2, 4] : [4, 6]);
+      context.lineDashOffset = -time * (localSurface ? 10 : 7);
       context.strokeRect(x, y, fieldWidth, fieldHeight);
       if (field.gravityIndex !== undefined) {
         context.setLineDash([]);
-        context.fillStyle = directionAligned ? 'rgba(187, 244, 255, .86)' : 'rgba(226, 187, 146, .72)';
-        context.font = '7px "DM Mono", monospace';
+        context.fillStyle = localSurface
+          ? isActive ? '#fff0c7' : '#f0bd7d'
+          : directionAligned ? 'rgba(187, 244, 255, .86)' : 'rgba(226, 187, 146, .72)';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
-        context.fillText(gravityDirections[field.gravityIndex].label, x + fieldWidth / 2, y + fieldHeight / 2);
+        if (localSurface) {
+          context.font = 'bold 15px sans-serif';
+          context.shadowColor = 'rgba(255, 170, 72, .8)';
+          context.shadowBlur = isActive ? 9 : 5;
+          context.fillText(['↓', '←', '↑', '→'][field.gravityIndex], x + fieldWidth / 2, y + fieldHeight / 2 - 3);
+          context.shadowBlur = 0;
+          context.fillStyle = isActive ? '#fff0c7' : '#e5b57c';
+          context.font = '6px "DM Mono", monospace';
+          context.fillText('GRAVITY', x + fieldWidth / 2, y + fieldHeight - 5);
+        } else {
+          context.font = '7px "DM Mono", monospace';
+          context.fillText(gravityDirections[field.gravityIndex].label, x + fieldWidth / 2, y + fieldHeight / 2);
+        }
       }
       context.restore();
     }
@@ -3430,10 +3466,13 @@
 
     const acceleration = 1100;
     const maxSpeed = 235;
-    const gravity = gravityDirections[gravityIndex];
     const gravityField = getGravityFieldAtPlayer();
+    const effectiveGravityIndex = activeLevel === 4 && gravityField && gravityField.gravityIndex !== undefined
+      ? gravityField.gravityIndex
+      : gravityIndex;
+    const gravity = gravityDirections[effectiveGravityIndex];
     const gravityStrength = gravityField &&
-      (gravityField.gravityIndex === undefined || gravityField.gravityIndex === gravityIndex)
+      (activeLevel === 4 || gravityField.gravityIndex === undefined || gravityField.gravityIndex === gravityIndex)
       ? gravityField.strength
       : 120;
     player.vx += inputX * acceleration * delta;
@@ -3458,6 +3497,7 @@
     const previousY = player.y;
     movePlayerAxis('x', delta);
     movePlayerAxis('y', delta);
+    if (activeLevel === 4) updateGravityHud();
     const distanceMoved = Math.hypot(player.x - previousX, player.y - previousY);
     const previousNearbyCondenser = nearbyCondenser ? nearbyCondenser.index : -1;
     const previousNearbyValve = nearbyControlValve ? nearbyControlValve.index : -1;
