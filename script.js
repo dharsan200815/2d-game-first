@@ -101,7 +101,10 @@
   const level4StartButton = document.getElementById('level4-start-button');
   const level4BackButton = document.getElementById('level4-back-button');
   const level5TitleScreen = document.getElementById('level5-title-screen');
+  const level5StartButton = document.getElementById('level5-start-button');
   const level5BackButton = document.getElementById('level5-back-button');
+  const completionForbiddenElixirRow = document.getElementById('completion-forbidden-elixir-row');
+  const completionForbiddenElixirLabel = document.getElementById('completion-forbidden-elixir-label');
   const hintAtmosphere = document.getElementById('hint-atmosphere');
   const hintInteractKey = document.getElementById('hint-interact-key');
   const hintInteractCopy = document.getElementById('hint-interact-copy');
@@ -1358,6 +1361,103 @@
         [[.40, .31], [.52, .31], [.59, .31], [.66, .41]],
         [[.66, .41], [.79, .41], [.80, .35]],
         [[.66, .41], [.66, .62], [.83, .72], [.87, .72], [.86, .62], [.87, .42], [.86, .40], [.955, .38]]
+      ]
+    },
+    5: {
+      name: 'The Forbidden Alembic',
+      location: 'FORBIDDEN ALEMBIC',
+      palette: {
+        top: '#171527',
+        middle: '#302345',
+        bottom: '#100e1a',
+        glow: 'rgba(144, 99, 222, .37)',
+        glowMid: 'rgba(73, 125, 179, .22)'
+      },
+      start: { x: .14, y: .73 },
+      gate: { x: .90, y: .28, width: .08, height: .20 },
+      exit: { x: .955, y: .38 },
+      walls: [
+        [.12, .59, .17, .035],
+        [.27, .39, .035, .20],
+        [.31, .39, .16, .035],
+        [.45, .27, .035, .16],
+        [.51, .46, .18, .035],
+        [.67, .46, .035, .19],
+        [.29, .72, .17, .035],
+        [.43, .72, .035, .13],
+        [.74, .67, .12, .035],
+        [.86, .48, .035, .20]
+      ],
+      movingPlatforms: [
+        { x: .22, y: .50, width: .12, height: .025, axis: 'x', range: .075, speed: .68, phase: .7 },
+        { x: .57, y: .64, width: .12, height: .025, axis: 'y', range: .11, speed: .58, phase: 2.1 },
+        { x: .78, y: .35, width: .105, height: .025, axis: 'x', range: .05, speed: .76, phase: 3.4 }
+      ],
+      gravityFields: [
+        { x: .15, y: .49, width: .13, height: .09, strength: 460, gravityIndex: 2 },
+        { x: .34, y: .30, width: .11, height: .09, strength: 480, gravityIndex: 1 },
+        { x: .57, y: .48, width: .13, height: .10, strength: 500, gravityIndex: 3 },
+        { x: .76, y: .49, width: .11, height: .10, strength: 460, gravityIndex: 0 },
+        { x: .49, y: .72, width: .12, height: .08, strength: 460, gravityIndex: 2 }
+      ],
+      gravitySwitches: [
+        { x: .20, y: .69, gravityIndex: 2, phase: .5 },
+        { x: .43, y: .23, gravityIndex: 1, phase: 1.8 },
+        { x: .69, y: .69, gravityIndex: 3, phase: 3.1 },
+        { x: .82, y: .78, gravityIndex: 0, phase: 4.5 }
+      ],
+      puzzleCheckpoints: [
+        { x: .51, y: .68, requiredDrops: 2, phase: .9 },
+        { x: .76, y: .76, requiredDrops: 3, phase: 2.8 }
+      ],
+      droplets: [
+        { x: .20, y: .49, phase: .3, gravityIndex: 2 },
+        { x: .39, y: .30, phase: 1.7, gravityIndex: 1 },
+        { x: .64, y: .42, phase: 3.2, gravityIndex: 3 },
+        { x: .82, y: .71, phase: 4.9, gravityIndex: 0 }
+      ],
+      condensers: [
+        { x: .32, y: .57, width: .072, height: .12, coolingRadius: .11, coolingBonus: 4, phase: .6, gravityIndex: 1, name: 'PRISMATIC RETORT' },
+        { x: .57, y: .43, width: .078, height: .13, coolingRadius: .11, coolingBonus: 4, phase: 2.4, gravityIndex: 2, name: 'VOID COIL' },
+        { x: .78, y: .58, width: .074, height: .12, coolingRadius: .11, coolingBonus: 4, phase: 4.2, gravityIndex: 3, name: 'SOUL CRUCIBLE' }
+      ],
+      condenserSequence: [0, 1, 2],
+      pureElixir: { x: .84, y: .37, phase: 2.1 },
+      barriers: [
+        { x: .48, y: .77, length: .16, thickness: .014, openDuration: 4.2, warningDuration: 1.2, closedDuration: 2.3, phaseOffset: 1.4 },
+        { x: .71, y: .49, length: .11, thickness: .014, openDuration: 4.2, warningDuration: 1.2, closedDuration: 2.3, phaseOffset: 4.1 }
+      ],
+      fallingDrips: [
+        { x: .31, startY: .28, endY: .69, cycleDuration: 7.8, warningDuration: 1.2, fallDuration: .8, phaseOffset: 0 },
+        { x: .58, startY: .26, endY: .66, cycleDuration: 7.8, warningDuration: 1.2, fallDuration: .8, phaseOffset: 2.6 },
+        { x: .84, startY: .32, endY: .72, cycleDuration: 7.8, warningDuration: 1.2, fallDuration: .8, phaseOffset: 5.2 }
+      ],
+      heatZones: [
+        { x: .31, y: .60, width: .13, height: .09, heatRate: 19, phase: .6 },
+        { x: .55, y: .29, width: .13, height: .10, heatRate: 22, phase: 2.3 },
+        { x: .76, y: .60, width: .13, height: .08, heatRate: 18, phase: 4.1 }
+      ],
+      safeZones: [
+        { x: .10, y: .79, width: .14, height: .09, coolingRate: 24, phase: .4 },
+        { x: .49, y: .80, width: .14, height: .07, coolingRate: 24, phase: 2.5 },
+        { x: .82, y: .80, width: .13, height: .08, coolingRate: 24, phase: 4.4 }
+      ],
+      hazards: [
+        { x: .36, y: .63, phase: .6, patrolMin: .31, patrolMax: .45, patrolSpeed: .068, patrolDirection: 1 },
+        { x: .55, y: .56, phase: 2.1, patrolMin: .50, patrolMax: .63, patrolSpeed: .072, patrolDirection: -1 },
+        { x: .76, y: .64, phase: 3.8, patrolMin: .71, patrolMax: .83, patrolSpeed: .06, patrolDirection: 1 },
+        { x: .84, y: .43, phase: 5.2, patrolMin: .81, patrolMax: .87, patrolSpeed: .05, patrolDirection: -1 }
+      ],
+      sigils: [
+        { x: .49, y: .52, radius: .18, phase: .2 },
+        { x: .78, y: .30, radius: .09, phase: 2.6 }
+      ],
+      routes: [
+        [[.14, .73], [.14, .64], [.20, .64], [.20, .49]],
+        [[.20, .49], [.39, .49], [.39, .30]],
+        [[.39, .30], [.49, .30], [.57, .30], [.64, .42]],
+        [[.64, .42], [.78, .42], [.78, .35]],
+        [[.64, .42], [.64, .63], [.82, .71], [.86, .71], [.86, .58], [.84, .43], [.84, .37], [.955, .38]]
       ]
     }
   };
