@@ -1277,10 +1277,10 @@
         { x: .66, y: .41, phase: 3.2, gravityIndex: 3 },
         { x: .83, y: .72, phase: 4.9, gravityIndex: 0 }
       ],
-          escapeElixirs: [
-            { x: .86, y: .62, phase: .9 },
-            { x: .86, y: .40, phase: 2.8 }
-          ],
+      escapeElixirs: [
+        { x: .86, y: .62, phase: .9 },
+        { x: .86, y: .40, phase: 2.8 }
+      ],
       heatZones: [
         { x: .34, y: .61, width: .13, height: .08, heatRate: 16, phase: .7 },
         { x: .57, y: .31, width: .12, height: .10, heatRate: 20, phase: 2.4 },
@@ -1306,7 +1306,7 @@
         [[.20, .51], [.40, .51], [.40, .40], [.40, .31]],
         [[.40, .31], [.52, .31], [.59, .31], [.66, .41]],
         [[.66, .41], [.79, .41], [.80, .35]],
-        [[.66, .41], [.66, .62], [.83, .72], [.87, .72], [.87, .42], [.955, .38]]
+        [[.66, .41], [.66, .62], [.83, .72], [.87, .72], [.86, .62], [.87, .42], [.86, .40], [.955, .38]]
       ]
     }
   };
@@ -1869,6 +1869,7 @@
     drawDroplets(time);
     drawVaporCollectibles(time);
     drawPureElixir(time);
+    drawEscapeElixirs(time);
     drawCoolantDrops(time);
     drawMotes(time);
     drawPickupParticles();
@@ -3013,6 +3014,62 @@
     context.restore();
   }
 
+  function drawEscapeElixirs(time) {
+    if (activeLevel !== 4 || !gravityPuzzleComplete) return;
+    for (const [index, elixir] of escapeElixirs.entries()) {
+      if (elixir.collected) continue;
+      const x = elixir.x * width;
+      const y = elixir.y * height + Math.sin(time * 1.8 + elixir.phase) * 3;
+      const pulse = .9 + .1 * Math.sin(time * 3 + elixir.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, 32 * pulse);
+      glow.addColorStop(0, 'rgba(255, 246, 190, .56)');
+      glow.addColorStop(.4, 'rgba(94, 232, 198, .32)');
+      glow.addColorStop(1, 'rgba(94, 232, 198, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - 34, y - 34, 68, 68);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(Math.sin(time * 1.2 + elixir.phase) * .06);
+      context.shadowColor = 'rgba(112, 255, 218, .92)';
+      context.shadowBlur = 12 + pulse * 5;
+      const bottle = context.createLinearGradient(-8, -12, 8, 12);
+      bottle.addColorStop(0, '#f8ffe1');
+      bottle.addColorStop(.42, '#b8f5d6');
+      bottle.addColorStop(1, '#49bda4');
+      context.fillStyle = bottle;
+      context.beginPath();
+      context.moveTo(-3, -13);
+      context.lineTo(3, -13);
+      context.lineTo(3, -7);
+      context.lineTo(7, 2);
+      context.quadraticCurveTo(10, 12, 0, 13);
+      context.quadraticCurveTo(-10, 12, -7, 2);
+      context.lineTo(-3, -7);
+      context.closePath();
+      context.fill();
+      context.shadowBlur = 0;
+      context.strokeStyle = 'rgba(242, 255, 229, .94)';
+      context.lineWidth = 1;
+      context.stroke();
+      context.fillStyle = 'rgba(52, 164, 135, .76)';
+      context.fillRect(-5, 3, 10, 5);
+      context.fillStyle = '#fff7cf';
+      context.fillRect(-4, -15, 8, 3);
+      context.restore();
+
+      context.save();
+      context.font = '7px "DM Mono", monospace';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillStyle = '#dcfff0';
+      context.shadowColor = 'rgba(94, 232, 198, .9)';
+      context.shadowBlur = 6;
+      context.fillText(`ESCAPE ELIXIR ${String(index + 1).padStart(2, '0')}`, x, y - 25);
+      context.restore();
+    }
+  }
+
   function drawBarriers(time) {
     if (activeLevel !== 2) return;
     for (const barrier of barriers) {
@@ -3643,8 +3700,9 @@
         if (collectedCount === droplets.length) {
           gravityPuzzleComplete = true;
           gravityShiftFlash = .42;
-          gravityFeedback = 'CAVERN PUZZLE COMPLETE · ALL SEALS ALIGNED';
+          gravityFeedback = 'ALL SEALS ALIGNED · ESCAPE ELIXIRS RELEASED';
           gravityFeedbackTimer = 4.5;
+          updatePureElixirHud();
         } else {
           const nextDroplet = droplets.find((next) => !next.collected);
           gravityFeedback = `SEAL ${String(index + 1).padStart(2, '0')} ALIGNED · NEXT ${gravityDirections[nextDroplet.gravityIndex].label}`;
@@ -3677,6 +3735,50 @@
     updatePureElixirHud();
     playCollectSoundPlaceholder();
     checkGateRequirements();
+  }
+
+  function collectEscapeElixirs() {
+    if (activeLevel !== 4 || !gravityPuzzleComplete) return;
+    const nextElixirIndex = escapeElixirs.findIndex((elixir) => !elixir.collected);
+    if (nextElixirIndex < 0) return;
+    const playerLeft = player.x - 12;
+    const playerRight = player.x + 12;
+    const playerTop = player.y - 19;
+    const playerBottom = player.y + 18;
+
+    for (const [index, elixir] of escapeElixirs.entries()) {
+      if (elixir.collected) continue;
+      const elixirX = elixir.x * width;
+      const elixirY = elixir.y * height + Math.sin(elapsed * 1.8 + elixir.phase) * 3;
+      const closestX = clamp(elixirX, playerLeft, playerRight);
+      const closestY = clamp(elixirY, playerTop, playerBottom);
+      const distanceX = elixirX - closestX;
+      const distanceY = elixirY - closestY;
+      if (distanceX * distanceX + distanceY * distanceY > 16 * 16) continue;
+      if (index !== nextElixirIndex) {
+        gravityFeedback = `RECOVER ELIXIR ${String(nextElixirIndex + 1).padStart(2, '0')} FIRST`;
+        gravityFeedbackTimer = 2.4;
+        updateObjectiveHud();
+        return;
+      }
+
+      elixir.collected = true;
+      const escapeElixirCount = getCollectedEscapeElixirCount();
+      spawnPickupBurst(elixirX, elixirY, false, false, true);
+      if (escapeElixirCount === escapeElixirs.length) {
+        gravityShiftFlash = .42;
+        gravityFeedback = 'ESCAPE ELIXIRS SECURED · EXIT ROUTE OPEN';
+        gravityFeedbackTimer = 4;
+      } else {
+        gravityFeedback = `ELIXIR ${String(index + 1).padStart(2, '0')} SECURED · REACH ELIXIR 02`;
+        gravityFeedbackTimer = 2.6;
+      }
+      updatePureElixirHud();
+      updateObjectiveHud();
+      playCollectSoundPlaceholder();
+      checkGateRequirements();
+      return;
+    }
   }
 
   function collectVaporMotes() {
@@ -3998,6 +4100,7 @@
     checkFallingDripCollisions();
     collectDroplets();
     updatePuzzleCheckpoints();
+    collectEscapeElixirs();
     collectVaporMotes();
     collectPureElixir();
     checkExitFlask();
