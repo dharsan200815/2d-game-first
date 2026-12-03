@@ -431,6 +431,19 @@ button { font: inherit; }
 .heat-meter.is-condensing:not(.is-hot) .heat-heading strong,
 .heat-meter.is-condensing .heat-zone-label { color: #a7f1f5; }
 
+.heat-meter.is-safe .heat-track {
+  border-color: rgba(119, 232, 183, .8);
+  box-shadow: 0 0 9px rgba(89, 222, 164, .45);
+}
+
+.heat-meter.is-safe .heat-fill {
+  background: linear-gradient(90deg, #318b66, #65d8a2 70%, #b1f5c5);
+  box-shadow: 0 0 10px rgba(94, 225, 163, .75);
+}
+
+.heat-meter.is-safe .heat-heading strong,
+.heat-meter.is-safe .heat-zone-label { color: #a9f0c4; }
+
 .coolant-status {
   display: block;
   min-height: 8px;
@@ -626,6 +639,18 @@ button { font: inherit; }
 .drip-status[hidden] { display: none; }
 .drip-status.is-warning { animation: heatPulse .55s ease-in-out infinite alternate; }
 .drip-status.is-falling { color: #ff896b; }
+
+.safe-zone-status {
+  width: 150px;
+  color: #a8edc4;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: .06em;
+  text-align: right;
+  text-shadow: 0 0 8px rgba(91, 221, 158, .58);
+}
+
+.safe-zone-status[hidden] { display: none; }
 
 .gravity-timer[hidden] { display: none; }
 .gravity-status.is-timed strong { color: #c1eaff; text-shadow: 0 0 9px rgba(111, 190, 225, .55); }

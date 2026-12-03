@@ -39,6 +39,7 @@
   const gravityControlNote = document.getElementById('gravity-control-note');
   const barrierStatus = document.getElementById('barrier-status');
   const dripStatus = document.getElementById('drip-status');
+  const safeZoneStatus = document.getElementById('safe-zone-status');
   const gateStatus = document.getElementById('gate-status');
   const gateStatusLabel = document.getElementById('gate-status-label');
   const objectiveValue = document.getElementById('objective-value');
@@ -263,6 +264,7 @@
     completionCoolantLabel.textContent = `Coolant ${coolantCollectedCount}/${coolantDrops.length}`;
     updateCondenserHud();
     updatePressureHud();
+    updateSafeZoneHud(null);
   }
 
   function updateVaporHud() {
@@ -477,12 +479,22 @@
   }
 
   function updateHeatZoneHud(heatZone) {
-    const insideHeatZone = Boolean(heatZone && !heatZone.condenser);
+    const safeZone = Boolean(heatZone && heatZone.safeZone);
+    const insideHeatZone = Boolean(heatZone && !heatZone.condenser && !safeZone);
     const nearCondenser = Boolean(heatZone && heatZone.condenser);
     heatMeter.classList.toggle('is-environmental', insideHeatZone);
     heatMeter.classList.toggle('is-condensing', nearCondenser);
-    heatZoneLabel.hidden = !insideHeatZone && !nearCondenser;
-    heatZoneLabel.textContent = nearCondenser ? 'CONDENSER COOLING' : 'HEAT ZONE';
+    heatMeter.classList.toggle('is-safe', safeZone);
+    heatZoneLabel.hidden = !insideHeatZone && !nearCondenser && !safeZone;
+    heatZoneLabel.textContent = safeZone
+      ? 'SAFE ZONE · COOLING'
+      : nearCondenser ? 'CONDENSER COOLING' : 'HEAT ZONE';
+  }
+
+  function updateSafeZoneHud(zone) {
+    const message = activeLevel === 4 && zone ? 'SAFE ZONE · HAZARDS BLOCKED' : '';
+    safeZoneStatus.hidden = !message;
+    if (safeZoneStatus.textContent !== message) safeZoneStatus.textContent = message;
   }
 
   function updateCoolantHud() {
@@ -676,6 +688,7 @@
     updateHeatHud();
     updatePressureHud();
     updateHeatZoneHud(null);
+    updateSafeZoneHud(null);
     updateCoolantHud();
     updateGravityHud();
     updatePureElixirHud();
@@ -1189,6 +1202,11 @@
         { x: .57, y: .31, width: .12, height: .10, heatRate: 20, phase: 2.4 },
         { x: .77, y: .60, width: .12, height: .08, heatRate: 18, phase: 4.1 }
       ],
+      safeZones: [
+        { x: .10, y: .79, width: .13, height: .09, coolingRate: 22, phase: .3 },
+        { x: .51, y: .80, width: .14, height: .07, coolingRate: 22, phase: 2.4 },
+        { x: .83, y: .80, width: .12, height: .08, coolingRate: 22, phase: 4.2 }
+      ],
       fallingDrips: [
         { x: .36, startY: .29, endY: .64, cycleDuration: 8, warningDuration: 1.3, fallDuration: .8, phaseOffset: 0 },
         { x: .60, startY: .27, endY: .69, cycleDuration: 8, warningDuration: 1.3, fallDuration: .8, phaseOffset: 2.7 },
@@ -1566,7 +1584,7 @@
   }
 
   function checkResinCollisions() {
-    if (invulnerability > 0) return;
+    if (invulnerability > 0 || getSafeZoneAtPlayer()) return;
     const playerLeft = player.x - 12;
     const playerRight = player.x + 12;
     const playerTop = player.y - 18;
@@ -1585,7 +1603,7 @@
   }
 
   function checkFallingDripCollisions() {
-    if ((activeLevel !== 2 && activeLevel !== 4) || invulnerability > 0) return;
+    if ((activeLevel !== 2 && activeLevel !== 4) || invulnerability > 0 || getSafeZoneAtPlayer()) return;
     const playerLeft = player.x - 12;
     const playerRight = player.x + 12;
     const playerTop = player.y - 19;
@@ -1736,6 +1754,7 @@
     drawGravityFields(time);
     drawVaporStreams(time);
     drawHeatZones(time);
+    drawSafeZones(time);
     drawStoneWalls();
     drawMovingPlatforms(time);
     drawControlValves(time);
@@ -1820,6 +1839,18 @@
   function getHeatZoneAtPlayer() {
     if (activeLevel !== 2 && activeLevel !== 4) return null;
     return (activeLevelData.heatZones || []).find((zone) => {
+      const left = zone.x * width;
+      const top = zone.y * height;
+      return player.x >= left &&
+        player.x <= left + zone.width * width &&
+        player.y >= top &&
+        player.y <= top + zone.height * height;
+    }) || null;
+  }
+
+  function getSafeZoneAtPlayer() {
+    if (activeLevel !== 4) return null;
+    return (activeLevelData.safeZones || []).find((zone) => {
       const left = zone.x * width;
       const top = zone.y * height;
       return player.x >= left &&
@@ -2041,6 +2072,45 @@
         context.quadraticCurveTo(x + xOffset + Math.sin(time * 3 + wispIndex) * 3, wispY, x + xOffset, wispY - 5);
         context.stroke();
       }
+      context.restore();
+    }
+  }
+
+  function drawSafeZones(time) {
+    if (activeLevel !== 4) return;
+    for (const zone of activeLevelData.safeZones || []) {
+      const x = zone.x * width;
+      const y = zone.y * height;
+      const zoneWidth = zone.width * width;
+      const zoneHeight = zone.height * height;
+      const centerX = x + zoneWidth / 2;
+      const centerY = y + zoneHeight / 2;
+      const pulse = .5 + .5 * Math.sin(time * 2.4 + zone.phase);
+      const isActive = player.x >= x && player.x <= x + zoneWidth &&
+        player.y >= y && player.y <= y + zoneHeight;
+      const glowRadius = Math.max(zoneWidth, zoneHeight) * 1.5;
+      const glow = context.createRadialGradient(centerX, centerY, 1, centerX, centerY, glowRadius);
+      glow.addColorStop(0, `rgba(104, 238, 173, ${isActive ? .24 + pulse * .12 : .15 + pulse * .07})`);
+      glow.addColorStop(.55, 'rgba(58, 181, 133, .1)');
+      glow.addColorStop(1, 'rgba(40, 143, 111, 0)');
+      context.save();
+      context.fillStyle = glow;
+      context.fillRect(x - glowRadius, y - glowRadius, zoneWidth + glowRadius * 2, zoneHeight + glowRadius * 2);
+      context.fillStyle = `rgba(83, 218, 153, ${isActive ? .12 + pulse * .07 : .06 + pulse * .035})`;
+      context.fillRect(x, y, zoneWidth, zoneHeight);
+      context.strokeStyle = `rgba(146, 255, 197, ${isActive ? .72 + pulse * .2 : .38 + pulse * .2})`;
+      context.lineWidth = isActive ? 1.6 : 1;
+      context.setLineDash([3, 5]);
+      context.lineDashOffset = time * 8;
+      context.strokeRect(x + .5, y + .5, zoneWidth - 1, zoneHeight - 1);
+      context.setLineDash([]);
+      context.fillStyle = isActive ? '#d9ffe5' : 'rgba(182, 255, 210, .78)';
+      context.shadowColor = 'rgba(103, 255, 181, .8)';
+      context.shadowBlur = isActive ? 9 : 5;
+      context.font = '7px "DM Mono", monospace';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('SAFE', centerX, centerY);
       context.restore();
     }
   }
@@ -3567,12 +3637,17 @@
     if (delta > 0) {
       const intentionalMovement = (inputX !== 0 || inputY !== 0) && distanceMoved > delta * 8;
       const heatZone = getHeatZoneAtPlayer();
+      const safeZone = getSafeZoneAtPlayer();
       const condenser = getCondenserAtPlayer();
-      updateHeatZoneHud(heatZone || (condenser ? { condenser: true } : null));
-      const movementHeatRate = intentionalMovement
-        ? heatGainPerSecond
-        : -heatCoolPerSecond - (condenser ? condenser.coolingBonus : 0);
-      heat = clamp(heat + (movementHeatRate + (heatZone ? heatZone.heatRate : 0)) * delta, 0, maxHeat);
+      updateSafeZoneHud(safeZone);
+      updateHeatZoneHud(safeZone ? { safeZone: true } : heatZone || (condenser ? { condenser: true } : null));
+      const heatChangeRate = safeZone
+        ? -safeZone.coolingRate
+        : (intentionalMovement
+          ? heatGainPerSecond
+          : -heatCoolPerSecond - (condenser ? condenser.coolingBonus : 0)) +
+          (heatZone ? heatZone.heatRate : 0);
+      heat = clamp(heat + heatChangeRate * delta, 0, maxHeat);
     }
 
     collectCoolantDrops();
