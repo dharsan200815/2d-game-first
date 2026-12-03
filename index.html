@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#100b0b">
-    <meta name="description" content="Explore the amber-lit caverns and vapor chambers of Amber Alembic.">
+    <meta name="description" content="Explore the shifting caverns, vapor chambers, and forbidden alchemy machines of Amber Alembic.">
     <title>Amber Alembic</title>
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
@@ -198,17 +198,26 @@
         <div class="edition-note"><span>FIELD JOURNAL</span><span>NO. 004 — THE SHIFTING CAVERN</span></div>
       </section>
 
-      <section class="start-screen level4-title-screen" id="level5-title-screen" aria-labelledby="level5-title" hidden>
+      <section class="start-screen level5-title-screen" id="level5-title-screen" aria-labelledby="level5-title" hidden>
         <div class="intro-card">
-          <p class="eyebrow intro-kicker"><span></span> FIELD JOURNAL · CHAPTER 005 UNLOCKED</p>
-          <h2 id="level5-title">A new<br><em>expedition.</em></h2>
-          <p class="intro-copy">Level 5 is unlocked in your field journal. Its chamber is not part of this build yet; you can return to the Level 4 victory or replay The Shifting Cavern.</p>
-          <div class="level4-briefing">
-            <div><span>STATUS</span><strong>LEVEL 5 UNLOCKED</strong></div>
-            <div><span>JOURNAL</span><strong>CHAPTER 005 · READY</strong></div>
+          <p class="eyebrow intro-kicker"><span></span> FIELD JOURNAL · CHAPTER 005</p>
+          <h2 id="level5-title">The Forbidden<br><em>Alembic.</em></h2>
+          <p class="intro-copy">Enter a sealed alchemy chamber where gravity bends around forbidden sigils. Recover four gravity-bound catalysts, then charge the Prismatic Retort, Void Coil, and Soul Crucible in order. Thread moving platforms, timed barriers, falling reagents, and furnace lanes; cool down in sanctuaries before claiming the Forbidden Elixir.</p>
+          <div class="level5-briefing">
+            <div><span>RECOVER</span><strong>4 gravity-bound catalysts</strong></div>
+            <div><span>TRANSMUTE</span><strong>Charge 3 machines in order</strong></div>
+            <div><span>ESCAPE</span><strong>Secure the Forbidden Elixir</strong></div>
           </div>
-          <button class="level2-back-button" id="level5-back-button" type="button">RETURN TO LEVEL 4 VICTORY</button>
+          <div class="level5-actions">
+            <button class="begin-button" id="level5-start-button" type="button">
+              <span>ENTER THE FORBIDDEN ALEMBIC</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="level2-back-button" id="level5-back-button" type="button">BACK TO LEVEL 4 VICTORY</button>
+          </div>
+          <p class="control-note">MOVE WITH WASD · ACTIVATE SWITCHES AND MACHINES WITH E · MANAGE HEAT</p>
         </div>
+        <div class="edition-note"><span>FIELD JOURNAL</span><span>NO. 005 — THE FORBIDDEN ALEMBIC</span></div>
       </section>
 
       <section class="game-over-screen" id="game-over-screen" aria-labelledby="game-over-title" hidden>
@@ -253,6 +262,7 @@
               <div id="completion-fourth-drop" hidden><span class="item-gem" aria-hidden="true"></span><span id="completion-item-4">Amber drop 04</span></div>
               <div id="completion-escape-elixir-1" hidden><span class="item-elixir" aria-hidden="true"></span><span id="completion-escape-elixir-label-1">Escape elixir 01 · Secured</span></div>
               <div id="completion-escape-elixir-2" hidden><span class="item-elixir" aria-hidden="true"></span><span id="completion-escape-elixir-label-2">Escape elixir 02 · Secured</span></div>
+              <div id="completion-forbidden-elixir-row" hidden><span class="item-elixir" aria-hidden="true"></span><span id="completion-forbidden-elixir-label">Forbidden Elixir · Secured</span></div>
               <div id="completion-coolant-row" hidden><span class="item-coolant" aria-hidden="true"></span><span id="completion-coolant-label">Coolant 0/2</span></div>
               <div><span class="item-flask" aria-hidden="true">⚗</span><span>Exit flask</span></div>
             </div>

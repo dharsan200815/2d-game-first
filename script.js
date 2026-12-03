@@ -148,7 +148,7 @@
   }
 
   function updateGravityHud() {
-    const activeSurface = activeLevel === 4 ? getGravityFieldAtPlayer() : null;
+    const activeSurface = activeLevel === 4 || activeLevel === 5 ? getGravityFieldAtPlayer() : null;
     const effectiveGravityIndex = activeSurface && activeSurface.gravityIndex !== undefined
       ? activeSurface.gravityIndex
       : gravityIndex;
@@ -158,8 +158,8 @@
     gravityStatus.classList.toggle('is-surface', Boolean(activeSurface));
     gravityTimer.hidden = !timedGravity;
     gravitySurfaceLabel.hidden = !activeSurface;
-    gravityControlNote.hidden = activeLevel !== 3 && activeLevel !== 4;
-    if (activeLevel === 4) {
+    gravityControlNote.hidden = activeLevel !== 3 && activeLevel !== 4 && activeLevel !== 5;
+    if (activeLevel === 4 || activeLevel === 5) {
       gravityControlNote.textContent = nearbyGravitySwitch
         ? `PRESS E · ${gravityDirections[nearbyGravitySwitch.gravitySwitch.gravityIndex].label}`
         : activeSurface ? 'LOCAL GRAVITY · INPUT READY' : 'FIND SWITCH · PRESS E';
@@ -198,7 +198,8 @@
     gateStatus.classList.toggle('is-open', gateUnlocked);
     gateStatus.classList.toggle('is-blocked', !gateUnlocked && Boolean(message));
     gateStatusLabel.textContent = message || (gateUnlocked
-      ? activeLevel === 4 ? 'ESCAPE ROUTE CLEAR · EXIT READY' : 'GATE OPEN · EXIT READY'
+      ? activeLevel === 4 ? 'ESCAPE ROUTE CLEAR · EXIT READY'
+        : activeLevel === 5 ? 'ALEMBIC PURIFIED · EXIT READY' : 'GATE OPEN · EXIT READY'
       : gateProgressLabel());
   }
 
@@ -206,19 +207,22 @@
     if (activeLevel === 4) {
       return `GATE SEALED · D${collectedCount}/${droplets.length} E${getCollectedEscapeElixirCount()}/${escapeElixirs.length}`;
     }
+    if (activeLevel === 5) {
+      return `GATE SEALED · C${collectedCount}/${droplets.length} M${activatedCondenserIndices.size}/${activeLevelData.condensers.length} E${pureElixirCollected ? 1 : 0}/1`;
+    }
     if (activeLevel !== 3) return `GATE SEALED · ${collectedCount}/${droplets.length} DROPS`;
     return `GATE SEALED · D${collectedCount}/${droplets.length} V${vaporCollectedCount}/${vaporCollectibles.length} C${activatedCondenserIndices.size}/${activeLevelData.condensers.length} E${pureElixirCollected ? 1 : 0}/1`;
   }
 
   function updateObjectiveHud() {
     objectiveHeading.textContent = `LEVEL ${activeLevel} OBJECTIVE`;
-    const hazardName = activeLevel === 3 ? 'VAPOR' : activeLevel === 4 ? 'CINDER' : 'RESIN';
+    const hazardName = activeLevel === 3 ? 'VAPOR' : activeLevel === 4 ? 'CINDER' : activeLevel === 5 ? 'ALCHEMY' : 'RESIN';
     const hazardGuidance = resinHits === 0
       ? `AVOID ${hazardName} · REST TO COOL`
       : `${hazardName} HITS · ${resinHits} · REST TO COOL`;
     if (levelComplete) {
       objectiveValue.textContent = `LEVEL ${activeLevel} COMPLETE`;
-      objectiveGuidance.textContent = 'AMBER FLASK RECOVERED';
+      objectiveGuidance.textContent = activeLevel === 5 ? 'FORBIDDEN ELIXIR RECOVERED' : 'AMBER FLASK RECOVERED';
     } else if (activeLevel === 4 && gravityPuzzleComplete) {
       const elixirCount = getCollectedEscapeElixirCount();
       if (elixirCount < escapeElixirs.length) {
@@ -236,6 +240,33 @@
       objectiveGuidance.textContent = nextDrop
         ? `SET ${gravityDirections[nextDrop.gravityIndex].label} · REACH DROP ${String(nextIndex + 1).padStart(2, '0')}`
         : 'ALL SEALS ALIGNED';
+    } else if (activeLevel === 5 && collectedCount < droplets.length) {
+      const nextDrop = droplets.find((droplet) => !droplet.collected);
+      const nextIndex = droplets.indexOf(nextDrop);
+      objectiveValue.textContent = `CATALYSTS · ${collectedCount}/${droplets.length}`;
+      objectiveGuidance.textContent = nextDrop
+        ? `SET ${gravityDirections[nextDrop.gravityIndex].label} · RECOVER CATALYST ${String(nextIndex + 1).padStart(2, '0')}`
+        : 'ALL CATALYSTS CHARGED';
+    } else if (activeLevel === 5 && activatedCondenserIndices.size < activeLevelData.condensers.length) {
+      const nextStation = getCondenserSequence()[condenserSequenceProgress];
+      const targetMachine = nearbyCondenser
+        ? activeLevelData.condensers[nearbyCondenser.index]
+        : activeLevelData.condensers[nextStation];
+      objectiveValue.textContent = `CHARGE ALEMBIC MACHINES · ${condenserSequenceProgress}/${activeLevelData.condensers.length}`;
+      objectiveGuidance.textContent = condenserFeedbackTimer > 0
+        ? condenserFeedback
+        : nearbyCondenser && !activatedCondenserIndices.has(nearbyCondenser.index)
+          ? collectedCount < droplets.length
+            ? 'RECOVER ALL FOUR CATALYSTS FIRST'
+            : gravityIndex !== targetMachine.gravityIndex
+              ? `SET ${gravityDirections[targetMachine.gravityIndex].label} · ${targetMachine.name}`
+              : nearbyCondenser.index === nextStation
+                ? `PRESS E · ${targetMachine.name}`
+                : `WRONG ORDER · NEXT ${activeLevelData.condensers[nextStation].name}`
+          : `ACTIVATE ${activeLevelData.condensers[nextStation].name} NEXT`;
+    } else if (activeLevel === 5 && pureElixirSpawned && !pureElixirCollected) {
+      objectiveValue.textContent = 'RECOVER THE FORBIDDEN ELIXIR';
+      objectiveGuidance.textContent = 'THE THREE MACHINES ARE ALIGNED · TOUCH THE ELIXIR';
     } else if (gateUnlocked) {
       objectiveValue.textContent = 'GATE OPEN · REACH EXIT FLASK';
       objectiveGuidance.textContent = hazardGuidance;
@@ -284,6 +315,15 @@
     if (activeLevel === 4 && !levelComplete && checkpointFeedbackTimer > 0) {
       objectiveGuidance.textContent = checkpointFeedback;
     }
+    if (activeLevel === 5 && !levelComplete && condenserFeedbackTimer > 0) {
+      objectiveGuidance.textContent = condenserFeedback;
+    }
+    if (activeLevel === 5 && !levelComplete && gravityFeedbackTimer > 0) {
+      objectiveGuidance.textContent = gravityFeedback;
+    }
+    if (activeLevel === 5 && !levelComplete && checkpointFeedbackTimer > 0) {
+      objectiveGuidance.textContent = checkpointFeedback;
+    }
     if (activeLevel === 3 && !levelComplete && pureElixirSpawned && !pureElixirCollected && !gateUnlocked) {
       objectiveGuidance.textContent = collectedCount === droplets.length
         ? 'PURE ELIXIR RELEASED · TOUCH IT TO OPEN THE EXIT'
@@ -293,7 +333,8 @@
 
   function updateLevelHud() {
     levelLocation.textContent = activeLevelData.location;
-    const collectibleName = activeLevel === 1 || activeLevel === 4 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
+    const collectibleName = activeLevel === 1 || activeLevel === 4 ? 'AMBER'
+      : activeLevel === 2 ? 'RESIN' : activeLevel === 5 ? 'CATALYST' : 'CONDENSATE';
     collectibleLabel.textContent = `${collectibleName} DROPS`;
     collectibleCountLabel.setAttribute('aria-label', `${collectibleName.charAt(0)}${collectibleName.slice(1).toLowerCase()} droplets collected`);
     updateVaporHud();
@@ -302,12 +343,14 @@
       ? 'A QUIET PLACE, FAR BELOW'
       : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS'
         : activeLevel === 3 ? 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS'
-          : 'SHIFT GRAVITY · RIDE PLATFORMS · RECOVER DROPS IN ORDER';
-    hintInteractKey.hidden = activeLevel !== 3 && activeLevel !== 4;
-    hintInteractCopy.hidden = activeLevel !== 3 && activeLevel !== 4;
-    hintInteractCopy.textContent = activeLevel === 4 ? 'NEAR SWITCH' : 'TO INTERACT';
+          : activeLevel === 4 ? 'SHIFT GRAVITY · RIDE PLATFORMS · RECOVER DROPS IN ORDER'
+            : 'CHARGE THE MACHINES · RECOVER THE FORBIDDEN ELIXIR';
+    hintInteractKey.hidden = activeLevel !== 3 && activeLevel !== 4 && activeLevel !== 5;
+    hintInteractCopy.hidden = activeLevel !== 3 && activeLevel !== 4 && activeLevel !== 5;
+    hintInteractCopy.textContent = activeLevel === 4 ? 'NEAR SWITCH' : activeLevel === 5 ? 'NEAR MACHINE' : 'TO INTERACT';
     completionItemLabels.forEach((label, index) => {
-      const itemName = activeLevel === 1 || activeLevel === 4 ? 'Amber' : activeLevel === 2 ? 'Resin' : 'Condensate';
+      const itemName = activeLevel === 1 || activeLevel === 4 ? 'Amber'
+        : activeLevel === 2 ? 'Resin' : activeLevel === 5 ? 'Catalyst' : 'Condensate';
       label.textContent = `${itemName} drop ${String(index + 1).padStart(2, '0')}`;
     });
     completionFourthDrop.hidden = droplets.length < 4;
@@ -327,12 +370,14 @@
   function updatePureElixirHud() {
     const escapeElixirCount = getCollectedEscapeElixirCount();
     const isEscapeRoute = activeLevel === 4;
-    const visible = (activeLevel === 3 && pureElixirSpawned) || isEscapeRoute;
+    const isForbiddenElixir = activeLevel === 5;
+    const visible = (activeLevel === 3 && pureElixirSpawned) || isEscapeRoute ||
+      (isForbiddenElixir && pureElixirSpawned);
     const isCollected = isEscapeRoute
       ? escapeElixirs.length > 0 && escapeElixirCount === escapeElixirs.length
       : pureElixirCollected;
     pureElixirCount.hidden = !visible;
-    pureElixirLabel.textContent = isEscapeRoute ? 'ESCAPE ELIXIRS' : 'PURE ELIXIR';
+    pureElixirLabel.textContent = isEscapeRoute ? 'ESCAPE ELIXIRS' : isForbiddenElixir ? 'FORBIDDEN ELIXIR' : 'PURE ELIXIR';
     pureElixirCount.classList.toggle('is-ready', visible && !isCollected);
     pureElixirCount.classList.toggle('is-collected', visible && isCollected);
     pureElixirValue.textContent = isEscapeRoute
@@ -342,13 +387,18 @@
       'aria-label',
       isEscapeRoute
         ? `Escape elixirs collected: ${escapeElixirCount} of ${escapeElixirs.length}`
-        : pureElixirCollected ? 'Pure elixir collected' : visible ? 'Pure elixir available to collect' : 'Pure elixir not yet available'
+        : pureElixirCollected
+          ? isForbiddenElixir ? 'Forbidden elixir collected' : 'Pure elixir collected'
+          : visible
+            ? isForbiddenElixir ? 'Forbidden elixir available to collect' : 'Pure elixir available to collect'
+            : isForbiddenElixir ? 'Forbidden elixir not yet available' : 'Pure elixir not yet available'
     );
   }
 
   function updateCondenserHud() {
-    stationProgress.hidden = activeLevel !== 3;
+    stationProgress.hidden = activeLevel !== 3 && activeLevel !== 5;
     const total = activeLevelData.condensers ? activeLevelData.condensers.length : 0;
+    const machineName = activeLevel === 5 ? 'alchemy machine' : 'condenser';
     stationProgress.classList.toggle('is-error', condenserSequenceErrorTimer > 0);
     stationProgressValue.textContent = `${condenserSequenceProgress} / ${total}`;
     stationProgress.setAttribute('aria-valuemax', String(total));
@@ -357,7 +407,7 @@
     const nextStation = sequence[condenserSequenceProgress];
     stationProgress.setAttribute(
       'aria-label',
-      `${condenserSequenceProgress} of ${total} condenser sequence steps complete${nextStation === undefined ? '' : `; next is station ${getCondenserSequenceOrder(nextStation)}`}`
+      `${condenserSequenceProgress} of ${total} ${machineName} sequence steps complete${nextStation === undefined ? '' : `; next is ${machineName} ${getCondenserSequenceOrder(nextStation)}`}`
     );
     stationMarkers.forEach((marker, stepIndex) => {
       const stationIndex = sequence[stepIndex];
@@ -372,23 +422,25 @@
     const levelTwoComplete = activeLevel === 2;
     const levelThreeComplete = activeLevel === 3;
     const levelFourComplete = activeLevel === 4;
+    const levelFiveComplete = activeLevel === 5;
     const progressionUnlocked = levelOneComplete ? level2Unlocked
       : levelTwoComplete ? level3Unlocked
         : levelThreeComplete ? level4Unlocked
           : levelFourComplete ? level5Unlocked : false;
-    completionProgressButton.disabled = levelFourComplete && !level5Unlocked;
+    completionProgressButton.disabled = levelFiveComplete || (levelFourComplete && !level5Unlocked);
     completionProgressButton.classList.toggle('is-unlocked', progressionUnlocked || levelFourComplete);
     completionProgressButton.setAttribute('aria-pressed', String(progressionUnlocked || levelFourComplete));
-    completionActions.classList.toggle('is-single', levelFourComplete && !level5Unlocked);
+    completionActions.classList.toggle('is-single', levelFiveComplete || (levelFourComplete && !level5Unlocked));
     completionProgressLabel.textContent = levelOneComplete
       ? (level2Unlocked ? 'ENTER RESIN LABYRINTH' : 'UNLOCK LEVEL 2')
       : levelTwoComplete ? 'CONTINUE TO LEVEL 3'
         : levelThreeComplete ? 'CONTINUE TO LEVEL 4'
-          : levelFourComplete ? 'CONTINUE TO LEVEL 5' : 'CONTINUE';
+          : levelFourComplete ? 'CONTINUE TO LEVEL 5' : levelFiveComplete ? 'FIELD JOURNAL COMPLETE' : 'CONTINUE';
     completionRestartLabel.textContent = levelOneComplete
       ? 'REPLAY LEVEL 1'
       : levelTwoComplete ? 'REPLAY RESIN LABYRINTH'
-        : levelThreeComplete ? 'REPLAY VAPOR CONDENSATION' : 'REPLAY THE SHIFTING CAVERN';
+        : levelThreeComplete ? 'REPLAY VAPOR CONDENSATION'
+          : levelFourComplete ? 'REPLAY THE SHIFTING CAVERN' : 'REPLAY THE FORBIDDEN ALEMBIC';
     gameOverRestartLabel.textContent = `RESTART LEVEL ${activeLevel}`;
     level2Message.textContent = levelOneComplete
       ? (level2Unlocked
@@ -400,7 +452,9 @@
           ? 'VAPOR CONDENSATION CLEARED · LEVEL 4 UNLOCKED.'
           : levelFourComplete
             ? 'LEVEL 5 UNLOCKED · CONTINUE TO THE NEXT JOURNAL ENTRY.'
-            : 'THE RESIN LABYRINTH IS CLEARED · REPLAY IT OR RETURN TO LEVEL 1.';
+            : levelFiveComplete
+              ? 'THE FORBIDDEN ALEMBIC IS SEALED · REPLAY THIS EXPEDITION.'
+              : 'THE RESIN LABYRINTH IS CLEARED · REPLAY IT OR RETURN TO LEVEL 1.';
   }
 
   function showLevel2Title() {
@@ -441,7 +495,7 @@
     if (!levelComplete || activeLevel !== 4 || !level5Unlocked) return;
     completionScreen.hidden = true;
     level5TitleScreen.hidden = false;
-    level5BackButton.focus();
+    level5StartButton.focus();
   }
 
   function returnToLevel2Results() {
@@ -485,6 +539,11 @@
     loadLevel(4);
   }
 
+  function beginLevel5() {
+    if (!level5Unlocked) return;
+    loadLevel(5);
+  }
+
   function returnToLevel1Results() {
     level2TitleScreen.hidden = true;
     completionScreen.hidden = false;
@@ -493,10 +552,11 @@
 
   function refreshCollisionWalls() {
     const levelWalls = activeLevel === 3 ? walls.concat(condenserColliders)
-      : activeLevel === 4 ? walls.concat(movingPlatformColliders) : walls;
+      : activeLevel === 4 ? walls.concat(movingPlatformColliders)
+        : activeLevel === 5 ? walls.concat(condenserColliders, movingPlatformColliders) : walls;
     const baseWalls = gateUnlocked ? levelWalls : levelWalls.concat(gate);
     collisionWalls = baseWalls.concat(
-      activeLevel === 2
+      activeLevel === 2 || activeLevel === 5
         ? barriers.filter((barrier) => barrier.state === 'closed').map((barrier) => barrier.collider)
         : []
     );
@@ -523,14 +583,17 @@
         activatedCondenserIndices.size < activeLevelData.condensers.length ||
         !pureElixirCollected)) ||
       (activeLevel === 4 && (!gravityPuzzleComplete ||
-        getCollectedEscapeElixirCount() < escapeElixirs.length))) return;
+        getCollectedEscapeElixirCount() < escapeElixirs.length)) ||
+      (activeLevel === 5 && (activatedCondenserIndices.size < activeLevelData.condensers.length ||
+        !pureElixirCollected))) return;
     if (gateUnlocked) return;
     gateUnlocked = true;
     gate.openProgress = 0;
     gate.lockedFlash = 0;
     gateFeedbackTimer = 0;
     refreshCollisionWalls();
-    updateGateHud(activeLevel === 4 ? 'ESCAPE ROUTE CLEAR · EXIT READY' : 'GATE OPEN · EXIT READY');
+    updateGateHud(activeLevel === 4 ? 'ESCAPE ROUTE CLEAR · EXIT READY'
+      : activeLevel === 5 ? 'ALEMBIC PURIFIED · EXIT READY' : 'GATE OPEN · EXIT READY');
     updateObjectiveHud();
   }
 
@@ -540,7 +603,9 @@
         activatedCondenserIndices.size === activeLevelData.condensers.length &&
         pureElixirCollected)) &&
       (activeLevel !== 4 || (gravityPuzzleComplete &&
-        getCollectedEscapeElixirCount() === escapeElixirs.length))) {
+        getCollectedEscapeElixirCount() === escapeElixirs.length)) &&
+      (activeLevel !== 5 || (activatedCondenserIndices.size === activeLevelData.condensers.length &&
+        pureElixirCollected))) {
       unlockGate();
     } else {
       updateGateHud();
@@ -572,7 +637,7 @@
   }
 
   function updateSafeZoneHud(zone) {
-    const message = activeLevel === 4 && zone ? 'SAFE ZONE · HAZARDS BLOCKED' : '';
+    const message = (activeLevel === 4 || activeLevel === 5) && zone ? 'SAFE ZONE · HAZARDS BLOCKED' : '';
     safeZoneStatus.hidden = !message;
     if (safeZoneStatus.textContent !== message) safeZoneStatus.textContent = message;
   }
@@ -608,7 +673,7 @@
     const closedIndex = barriers.findIndex((barrier) => barrier.state === 'closed');
     const activeIndex = warningIndex >= 0 ? warningIndex : closedIndex;
     const activeBarrier = activeIndex >= 0 ? barriers[activeIndex] : null;
-    barrierStatus.hidden = activeLevel !== 2 || !activeBarrier;
+    barrierStatus.hidden = (activeLevel !== 2 && activeLevel !== 5) || !activeBarrier;
     const message = !activeBarrier ? '' : activeBarrier.state === 'warning'
       ? activeBarrier.waitingForClear
         ? `BARRIER ${String(activeIndex + 1).padStart(2, '0')} WAITING · MOVE CLEAR`
@@ -623,10 +688,10 @@
   function updateDripHud() {
     const activeIndex = fallingDrips.findIndex((drip) => drip.state === 'warning' || drip.state === 'falling');
     const activeDrip = activeIndex >= 0 ? fallingDrips[activeIndex] : null;
-    dripStatus.hidden = (activeLevel !== 2 && activeLevel !== 4) || !activeDrip;
+    dripStatus.hidden = (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) || !activeDrip;
     const message = !activeDrip ? '' : activeDrip.state === 'warning'
-      ? `RESIN DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALL IN ${Math.max(1, Math.ceil(activeDrip.warningRemaining))}S`
-      : `RESIN DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALLING`;
+      ? `${activeLevel === 5 ? 'ALCHEMY' : 'RESIN'} DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALL IN ${Math.max(1, Math.ceil(activeDrip.warningRemaining))}S`
+      : `${activeLevel === 5 ? 'ALCHEMY' : 'RESIN'} DRIP ${String(activeIndex + 1).padStart(2, '0')} · FALLING`;
     if (dripStatus.textContent !== message) dripStatus.textContent = message;
     dripStatus.classList.toggle('is-warning', Boolean(activeDrip && activeDrip.state === 'warning'));
     dripStatus.classList.toggle('is-falling', Boolean(activeDrip && activeDrip.state === 'falling'));
@@ -667,29 +732,38 @@
     completionKicker.textContent = activeLevel === 1
       ? 'THE HOLLOW RELEASES ITS LIGHT'
       : activeLevel === 2 ? 'THE RESIN MAZE IS CONQUERED'
-        : activeLevel === 3 ? 'THE VAPOR CHAMBER IS AT PEACE' : 'THE SHIFTING CAVERN CONQUERED';
+        : activeLevel === 3 ? 'THE VAPOR CHAMBER IS AT PEACE'
+          : activeLevel === 4 ? 'THE SHIFTING CAVERN CONQUERED' : 'THE FORBIDDEN ALEMBIC SEALED';
     completionCopy.textContent = activeLevel === 1
       ? 'Every amber droplet is secured. You found the exit flask and kept the brew from boiling over.'
       : activeLevel === 2
         ? 'Every resin droplet is secured. You crossed the labyrinth, opened the amber gate, and reached the exit flask.'
         : activeLevel === 3
           ? 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.'
-          : 'All four gravity seals were aligned, both escape elixirs recovered, and the final resin lane crossed. You opened the gate and reached the exit flask.';
+          : activeLevel === 4
+            ? 'All four gravity seals were aligned, both escape elixirs recovered, and the final resin lane crossed. You opened the gate and reached the exit flask.'
+            : 'Four gravity-bound catalysts recovered, three forbidden machines charged in order, and the Forbidden Elixir secured. You purified the chamber and reached the exit flask.';
     completionStatus.textContent = activeLevel === 4
       ? 'LEVEL 4 VICTORY · LEVEL 5 UNLOCKED'
-      : `LEVEL ${activeLevel} STATUS · COMPLETE`;
+      : activeLevel === 5 ? 'THE FORBIDDEN ALEMBIC · CHAMBER PURIFIED'
+        : `LEVEL ${activeLevel} STATUS · COMPLETE`;
     scoreHazardsLabel.textContent = activeLevel === 3
       ? 'VAPOR AVOIDANCE'
-      : activeLevel === 4 ? 'HAZARD AVOIDANCE' : 'RESIN AVOIDANCE';
+      : activeLevel === 4 ? 'HAZARD AVOIDANCE'
+        : activeLevel === 5 ? 'ALCHEMY HAZARD AVOIDANCE' : 'RESIN AVOIDANCE';
     completionHitsLabel.textContent = activeLevel === 3
       ? 'VAPOR HITS'
-      : activeLevel === 4 ? 'HAZARD HITS' : 'RESIN HITS';
+      : activeLevel === 4 ? 'HAZARD HITS'
+        : activeLevel === 5 ? 'ALCHEMY HITS' : 'RESIN HITS';
     completionFourthDrop.hidden = droplets.length < 4;
     completionEscapeElixirRows.forEach((row, index) => {
       row.hidden = activeLevel !== 4;
       completionEscapeElixirLabels[index].textContent =
         `Escape elixir ${String(index + 1).padStart(2, '0')} · ${escapeElixirs[index] && escapeElixirs[index].collected ? 'Secured' : 'Missing'}`;
     });
+    completionForbiddenElixirRow.hidden = activeLevel !== 5;
+    completionForbiddenElixirLabel.textContent =
+      `Forbidden Elixir · ${pureElixirCollected ? 'Secured' : 'Missing'}`;
     completionCoolantRow.hidden = activeLevel !== 2 || coolantDrops.length === 0;
     completionCoolantLabel.textContent = `Coolant ${coolantCollectedCount}/${coolantDrops.length}`;
     completionVitals.textContent = `${health} / ${maxHealth}`;
@@ -837,6 +911,10 @@
       level2Message.textContent = 'Complete Vapor Condensation to unlock The Shifting Cavern.';
       return;
     }
+    if (levelNumber === 5 && !level5Unlocked) {
+      level2Message.textContent = 'Complete The Shifting Cavern to unlock The Forbidden Alembic.';
+      return;
+    }
 
     activeLevel = levelNumber;
     activeLevelData = levelData;
@@ -917,7 +995,8 @@
 
   function drawResinHazards(time) {
     for (const hazard of resinHazards) {
-      const labyrinth = activeLevel === 2 || activeLevel === 4;
+      const labyrinth = activeLevel === 2 || activeLevel === 4 || activeLevel === 5;
+      const forbidden = activeLevel === 5;
       const pulse = .94 + .06 * Math.sin(time * 2.5 + hazard.phase);
       const x = hazard.screenX;
       const y = hazard.screenY;
@@ -966,9 +1045,9 @@
         context.restore();
       }
       const glow = context.createRadialGradient(x, y, 1, x, y, radiusX * 1.8);
-      glow.addColorStop(0, labyrinth ? 'rgba(255, 103, 58, .42)' : 'rgba(255, 129, 36, .34)');
-      glow.addColorStop(.55, labyrinth ? 'rgba(184, 45, 37, .2)' : 'rgba(215, 83, 24, .16)');
-      glow.addColorStop(1, 'rgba(193, 72, 22, 0)');
+      glow.addColorStop(0, forbidden ? 'rgba(190, 113, 255, .46)' : labyrinth ? 'rgba(255, 103, 58, .42)' : 'rgba(255, 129, 36, .34)');
+      glow.addColorStop(.55, forbidden ? 'rgba(104, 51, 184, .24)' : labyrinth ? 'rgba(184, 45, 37, .2)' : 'rgba(215, 83, 24, .16)');
+      glow.addColorStop(1, forbidden ? 'rgba(74, 45, 145, 0)' : 'rgba(193, 72, 22, 0)');
       context.fillStyle = glow;
       context.fillRect(x - radiusX * 2, y - radiusY * 2, radiusX * 4, radiusY * 4);
 
@@ -984,12 +1063,12 @@
       }
       context.closePath();
       const resin = context.createLinearGradient(x, y - radiusY, x, y + radiusY);
-      resin.addColorStop(0, labyrinth ? 'rgba(255, 153, 94, .9)' : 'rgba(255, 174, 66, .86)');
-      resin.addColorStop(.38, labyrinth ? 'rgba(209, 66, 45, .92)' : 'rgba(226, 105, 30, .88)');
-      resin.addColorStop(1, labyrinth ? 'rgba(92, 28, 35, .97)' : 'rgba(117, 43, 22, .94)');
+      resin.addColorStop(0, forbidden ? 'rgba(241, 208, 255, .94)' : labyrinth ? 'rgba(255, 153, 94, .9)' : 'rgba(255, 174, 66, .86)');
+      resin.addColorStop(.38, forbidden ? 'rgba(159, 87, 220, .96)' : labyrinth ? 'rgba(209, 66, 45, .92)' : 'rgba(226, 105, 30, .88)');
+      resin.addColorStop(1, forbidden ? 'rgba(50, 26, 91, .98)' : labyrinth ? 'rgba(92, 28, 35, .97)' : 'rgba(117, 43, 22, .94)');
       context.fillStyle = resin;
       context.fill();
-      context.strokeStyle = labyrinth ? 'rgba(255, 157, 111, .86)' : 'rgba(255, 194, 91, .75)';
+      context.strokeStyle = forbidden ? 'rgba(225, 195, 255, .9)' : labyrinth ? 'rgba(255, 157, 111, .86)' : 'rgba(255, 194, 91, .75)';
       context.lineWidth = 1.2;
       context.stroke();
 
@@ -1005,7 +1084,7 @@
   }
 
   function drawFallingDrips(time) {
-    if (activeLevel !== 2 && activeLevel !== 4) return;
+    if (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) return;
     for (const drip of fallingDrips) {
       const top = drip.startY * height;
       const bottom = drip.endY * height;
@@ -1014,7 +1093,7 @@
         const pulse = .5 + .5 * Math.sin(time * 10);
         context.save();
         context.globalAlpha = .35 + pulse * .55;
-        context.strokeStyle = '#ffae70';
+        context.strokeStyle = activeLevel === 5 ? '#d5a5ff' : '#ffae70';
         context.lineWidth = 2;
         context.setLineDash([3, 6]);
         context.beginPath();
@@ -1022,7 +1101,7 @@
         context.lineTo(x, bottom);
         context.stroke();
         context.setLineDash([]);
-        context.strokeStyle = '#ffd18a';
+        context.strokeStyle = activeLevel === 5 ? '#eed9ff' : '#ffd18a';
         context.lineWidth = 1.5;
         context.beginPath();
         context.ellipse(x, bottom, 11 + pulse * 4, 4 + pulse * 2, 0, 0, Math.PI * 2);
@@ -1037,20 +1116,20 @@
 
       context.save();
       context.globalAlpha = drip.state === 'falling' ? .9 : .48;
-      context.shadowColor = 'rgba(255, 112, 62, .75)';
+      context.shadowColor = activeLevel === 5 ? 'rgba(178, 113, 255, .82)' : 'rgba(255, 112, 62, .75)';
       context.shadowBlur = drip.state === 'falling' ? 12 : 5;
       if (drip.state === 'falling') {
         const tailTop = Math.max(top, drip.screenY - 26);
         const trail = context.createLinearGradient(x, tailTop, x, drip.screenY);
-        trail.addColorStop(0, 'rgba(255, 116, 68, 0)');
-        trail.addColorStop(1, 'rgba(255, 138, 82, .72)');
+        trail.addColorStop(0, activeLevel === 5 ? 'rgba(170, 111, 255, 0)' : 'rgba(255, 116, 68, 0)');
+        trail.addColorStop(1, activeLevel === 5 ? 'rgba(198, 155, 255, .76)' : 'rgba(255, 138, 82, .72)');
         context.fillStyle = trail;
         context.fillRect(x - 2, tailTop, 4, Math.max(1, drip.screenY - tailTop));
       }
       const resin = context.createRadialGradient(x - 3, drip.screenY - 4, 1, x, drip.screenY, drip.radiusY);
-      resin.addColorStop(0, '#ffe4ad');
-      resin.addColorStop(.42, '#f0804e');
-      resin.addColorStop(1, '#922f2b');
+      resin.addColorStop(0, activeLevel === 5 ? '#fff1ff' : '#ffe4ad');
+      resin.addColorStop(.42, activeLevel === 5 ? '#be83f5' : '#f0804e');
+      resin.addColorStop(1, activeLevel === 5 ? '#44206f' : '#922f2b');
       context.fillStyle = resin;
       context.beginPath();
       if (drip.state === 'falling') {
@@ -1587,7 +1666,7 @@
   };
 
   function updateEnvironmentRotation(delta) {
-    if (activeLevel !== 4) {
+    if (activeLevel !== 4 && activeLevel !== 5) {
       environmentRotation = 0;
       targetEnvironmentRotation = 0;
       return;
@@ -1644,7 +1723,7 @@
   }
 
   function updateMovingPlatforms(delta) {
-    if (activeLevel !== 4 || movingPlatforms.length === 0) return;
+    if ((activeLevel !== 4 && activeLevel !== 5) || movingPlatforms.length === 0) return;
     const supportedPlatforms = movingPlatforms.filter(isPlayerSupportedBy);
     for (const platform of movingPlatforms) platform.elapsed += delta;
     syncMovingPlatforms();
@@ -1823,8 +1902,9 @@
       damageFlash = .62;
       screenShake = .38;
       spawnPickupBurst(player.x, player.y);
-      if (activeLevel === 4) {
-        checkpointFeedback = `${checkpointRecovery ? 'RESIN HIT' : 'HAZARD HIT'} · RECOVERED AT ${checkpointLabel}`;
+      if (activeLevel === 4 || activeLevel === 5) {
+        const hitName = activeLevel === 5 ? 'ALCHEMY' : 'RESIN';
+        checkpointFeedback = `${checkpointRecovery ? `${hitName} HIT` : 'HAZARD HIT'} · RECOVERED AT ${checkpointLabel}`;
         checkpointFeedbackTimer = 3;
         gravityFeedbackTimer = 0;
         updateObjectiveHud();
@@ -1854,7 +1934,7 @@
   }
 
   function checkFallingDripCollisions() {
-    if ((activeLevel !== 2 && activeLevel !== 4) || invulnerability > 0 || getSafeZoneAtPlayer()) return;
+    if ((activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) || invulnerability > 0 || getSafeZoneAtPlayer()) return;
     const playerLeft = player.x - 12;
     const playerRight = player.x + 12;
     const playerTop = player.y - 19;
@@ -1874,7 +1954,7 @@
   }
 
   function updateResinHazards(delta) {
-    if (activeLevel !== 2 && activeLevel !== 4) return;
+    if (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) return;
     for (const hazard of resinHazards) {
       if (hazard.patrolMin === undefined) continue;
       const nextX = hazard.x + hazard.patrolDirection * hazard.patrolSpeed * delta;
@@ -1892,7 +1972,7 @@
   }
 
   function updateFallingDrips(delta) {
-    if (activeLevel !== 2 && activeLevel !== 4) return;
+    if (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) return;
     for (const drip of fallingDrips) {
       drip.elapsed += delta;
       const phase = (drip.elapsed + drip.phaseOffset) % drip.cycleDuration;
@@ -1915,7 +1995,7 @@
   }
 
   function updateBarriers(delta) {
-    if (activeLevel !== 2 || barriers.length === 0) return;
+    if ((activeLevel !== 2 && activeLevel !== 5) || barriers.length === 0) return;
     let collisionChanged = false;
     for (const barrier of barriers) {
       barrier.elapsed += delta;
@@ -1966,7 +2046,7 @@
       context.translate(Math.sin(time * 73) * shake, Math.cos(time * 61) * shake);
     }
     context.save();
-    if (activeLevel === 4) {
+    if (activeLevel === 4 || activeLevel === 5) {
       context.translate(width / 2, height / 2);
       context.rotate(environmentRotation);
       context.translate(-width / 2, -height / 2);
@@ -1977,7 +2057,7 @@
     background.addColorStop(.42, palette.middle);
     background.addColorStop(1, palette.bottom);
     context.fillStyle = background;
-    if (activeLevel === 4) {
+    if (activeLevel === 4 || activeLevel === 5) {
       const backgroundExtent = Math.hypot(width, height) * 2 + 32;
       context.fillRect(
         width / 2 - backgroundExtent / 2,
@@ -2001,6 +2081,7 @@
     drawFormations(stalactites, true);
     drawFormations(stalagmites, false);
     drawPathIndicators(time);
+    drawForbiddenSigils(time);
     drawHeatSafeRoutes(time);
     drawGravityFields(time);
     drawVaporStreams(time);
@@ -2079,7 +2160,7 @@
   }
 
   function getGravityFieldAtPlayer() {
-    if (activeLevel !== 2 && activeLevel !== 3 && activeLevel !== 4) return null;
+    if (activeLevel !== 2 && activeLevel !== 3 && activeLevel !== 4 && activeLevel !== 5) return null;
     return (activeLevelData.gravityFields || []).find((field) => {
       const left = field.x * width;
       const top = field.y * height;
@@ -2091,7 +2172,7 @@
   }
 
   function getHeatZoneAtPlayer() {
-    if (activeLevel !== 2 && activeLevel !== 4) return null;
+    if (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) return null;
     return (activeLevelData.heatZones || []).find((zone) => {
       const left = zone.x * width;
       const top = zone.y * height;
@@ -2103,7 +2184,7 @@
   }
 
   function getSafeZoneAtPlayer() {
-    if (activeLevel !== 4) return null;
+    if (activeLevel !== 4 && activeLevel !== 5) return null;
     return (activeLevelData.safeZones || []).find((zone) => {
       const left = zone.x * width;
       const top = zone.y * height;
@@ -2115,7 +2196,7 @@
   }
 
   function getCondenserAtPlayer() {
-    if (activeLevel !== 3) return null;
+    if (activeLevel !== 3 && activeLevel !== 5) return null;
     return activeLevelData.condensers.find((condenser, index) => {
       const distance = Math.hypot(
         player.x - condenser.x * width,
@@ -2127,7 +2208,7 @@
   }
 
   function getNearbyCondenser() {
-    if (activeLevel !== 3) return null;
+    if (activeLevel !== 3 && activeLevel !== 5) return null;
     const interactionRadius = Math.min(width, height) * .105;
     let nearest = null;
     activeLevelData.condensers.forEach((condenser, index) => {
@@ -2143,7 +2224,7 @@
   }
 
   function updatePuzzleCheckpoints() {
-    if (activeLevel !== 4) return;
+    if (activeLevel !== 4 && activeLevel !== 5) return;
     const index = puzzleCheckpoints.findIndex((puzzleCheckpoint) => !puzzleCheckpoint.activated);
     if (index < 0) return;
     const puzzleCheckpoint = puzzleCheckpoints[index];
@@ -2156,7 +2237,7 @@
     puzzleCheckpoint.activated = true;
     checkpoint.x = puzzleCheckpoint.x;
     checkpoint.y = puzzleCheckpoint.y;
-    checkpointLabel = `CAVERN CHECKPOINT ${String(index + 1).padStart(2, '0')}`;
+    checkpointLabel = `${activeLevel === 5 ? 'ALEMBIC' : 'CAVERN'} CHECKPOINT ${String(index + 1).padStart(2, '0')}`;
     checkpointFeedback = `${checkpointLabel} SAVED`;
     checkpointFeedbackTimer = 3;
     gravityFeedbackTimer = 0;
@@ -2180,7 +2261,7 @@
   }
 
   function getNearbyGravitySwitch() {
-    if (activeLevel !== 4) return null;
+    if (activeLevel !== 4 && activeLevel !== 5) return null;
     const interactionRadius = Math.min(width, height) * .09;
     let nearest = null;
     gravitySwitches.forEach((gravitySwitch, index) => {
@@ -2215,28 +2296,94 @@
   }
 
   function interactWithNearbyMechanism() {
-    if (activeLevel === 4) {
+    if (activeLevel === 4 || activeLevel === 5) {
       nearbyGravitySwitch = getNearbyGravitySwitch();
-      if (!nearbyGravitySwitch) {
+      nearbyCondenser = activeLevel === 5 ? getNearbyCondenser() : null;
+      const machineIsCloser = activeLevel === 5 && nearbyCondenser &&
+        (!nearbyGravitySwitch || nearbyCondenser.distance < nearbyGravitySwitch.distance);
+      if (!nearbyGravitySwitch && activeLevel === 4) {
         gravityFeedback = 'MOVE CLOSE TO A GRAVITY SWITCH';
         gravityFeedbackTimer = 2.4;
         updateObjectiveHud();
         return;
       }
-      const { gravitySwitch, index } = nearbyGravitySwitch;
-      gravitySwitch.effect = .9;
-      if (gravityIndex === gravitySwitch.gravityIndex) {
-        gravityFeedback = `SWITCH ${String(index + 1).padStart(2, '0')} · GRAVITY ALREADY ${gravityDirections[gravityIndex].label}`;
-      } else {
-        gravityIndex = gravitySwitch.gravityIndex;
-        gravityShiftFlash = .42;
-        gravityFeedback = `GRAVITY SHIFTED · ${gravityDirections[gravityIndex].label}`;
+      if (nearbyGravitySwitch && !machineIsCloser) {
+        const { gravitySwitch, index } = nearbyGravitySwitch;
+        gravitySwitch.effect = .9;
+        if (gravityIndex === gravitySwitch.gravityIndex) {
+          gravityFeedback = `SWITCH ${String(index + 1).padStart(2, '0')} · GRAVITY ALREADY ${gravityDirections[gravityIndex].label}`;
+        } else {
+          gravityIndex = gravitySwitch.gravityIndex;
+          gravityShiftFlash = .42;
+          gravityFeedback = `GRAVITY SHIFTED · ${gravityDirections[gravityIndex].label}`;
+        }
+        resolvePlayerOverlaps();
+        updateGravityHud();
+        gravityFeedbackTimer = 2.4;
+        updateObjectiveHud();
+        playCollectSoundPlaceholder();
+        return;
       }
-      resolvePlayerOverlaps();
-      updateGravityHud();
-      gravityFeedbackTimer = 2.4;
+    }
+    if (activeLevel === 5) {
+      nearbyCondenser = getNearbyCondenser();
+      if (!nearbyCondenser) {
+        condenserFeedback = 'MOVE CLOSE TO AN ALEMBIC MACHINE';
+        condenserFeedbackTimer = 2.4;
+        updateObjectiveHud();
+        return;
+      }
+
+      const { condenser, index } = nearbyCondenser;
+      if (activatedCondenserIndices.has(index)) {
+        condenserFeedback = `${condenser.name} · ALREADY CHARGED`;
+        condenserFeedbackTimer = 2;
+        updateObjectiveHud();
+        return;
+      }
+      if (collectedCount < droplets.length) {
+        condenserFeedback = 'RECOVER ALL FOUR CATALYSTS FIRST';
+        condenserFeedbackTimer = 2.4;
+        updateObjectiveHud();
+        return;
+      }
+      if (condenser.gravityIndex !== undefined && gravityIndex !== condenser.gravityIndex) {
+        showGravityRequirementFeedback(condenser.name, condenser.gravityIndex);
+        return;
+      }
+
+      const expectedStationIndex = getCondenserSequence()[condenserSequenceProgress];
+      if (index !== expectedStationIndex) {
+        activatedCondenserIndices.clear();
+        condenserSequenceProgress = 0;
+        condenserActivationEffects.fill(0);
+        condenserErrorEffects.fill(0);
+        condenserErrorEffects[index] = 1.4;
+        condenserSequenceErrorTimer = 2.2;
+        condenserFeedback = 'WRONG MACHINE · ALEMBIC SEQUENCE RESET';
+        condenserFeedbackTimer = 3;
+        gravityFeedbackTimer = 0;
+        updateCondenserHud();
+        updateGateHud();
+        updateObjectiveHud();
+        return;
+      }
+
+      activatedCondenserIndices.add(index);
+      condenserActivationEffects[index] = 1;
+      condenserSequenceProgress += 1;
+      if (condenserSequenceProgress === activeLevelData.condensers.length) {
+        pureElixirSpawned = true;
+        pureElixirSpawnEffect = 1.2;
+        updatePureElixirHud();
+      }
+      condenserFeedback = `${condenser.name} · SEQUENCE ${String(condenserSequenceProgress).padStart(2, '0')} ONLINE`;
+      condenserFeedbackTimer = 3;
+      spawnPickupBurst(condenser.x * width, condenser.y * height - condenser.height * height * .5, false, true);
+      updateCondenserHud();
       updateObjectiveHud();
       playCollectSoundPlaceholder();
+      checkGateRequirements();
       return;
     }
     if (activeLevel !== 3) return;
@@ -2349,8 +2496,56 @@
     context.restore();
   }
 
+  function drawForbiddenSigils(time) {
+    if (activeLevel !== 5) return;
+    for (const [index, sigil] of (activeLevelData.sigils || []).entries()) {
+      const x = sigil.x * width;
+      const y = sigil.y * height;
+      const radius = sigil.radius * Math.min(width, height);
+      const pulse = .5 + .5 * Math.sin(time * 1.8 + sigil.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, radius * 1.8);
+      glow.addColorStop(0, `rgba(149, 123, 255, ${.11 + pulse * .08})`);
+      glow.addColorStop(1, 'rgba(107, 92, 207, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - radius * 1.8, y - radius * 1.8, radius * 3.6, radius * 3.6);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(time * (index ? -.12 : .08));
+      context.strokeStyle = `rgba(194, 179, 255, ${.24 + pulse * .2})`;
+      context.lineWidth = 1;
+      context.setLineDash([2, 7]);
+      context.beginPath();
+      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+      for (let mark = 0; mark < 8; mark += 1) {
+        const angle = mark * Math.PI / 4;
+        const inner = radius * (mark % 2 === 0 ? .8 : .88);
+        context.beginPath();
+        context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+        context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+        context.stroke();
+      }
+      context.strokeStyle = `rgba(249, 203, 135, ${.32 + pulse * .2})`;
+      context.beginPath();
+      context.arc(0, 0, radius * .56, time * .3, time * .3 + Math.PI * 1.55);
+      context.stroke();
+      context.fillStyle = '#e9d8ff';
+      context.shadowColor = 'rgba(185, 157, 255, .9)';
+      context.shadowBlur = 8;
+      for (let node = 0; node < 3; node += 1) {
+        const angle = time * .25 + node * Math.PI * 2 / 3;
+        context.beginPath();
+        context.arc(Math.cos(angle) * radius * .56, Math.sin(angle) * radius * .56, 2, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+  }
+
   function drawHeatZones(time) {
-    if (activeLevel !== 2 && activeLevel !== 4) return;
+    if (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) return;
     for (const zone of activeLevelData.heatZones || []) {
       const x = zone.x * width;
       const y = zone.y * height;
@@ -2392,7 +2587,7 @@
   }
 
   function drawSafeZones(time) {
-    if (activeLevel !== 4) return;
+    if (activeLevel !== 4 && activeLevel !== 5) return;
     for (const zone of activeLevelData.safeZones || []) {
       const x = zone.x * width;
       const y = zone.y * height;
@@ -2431,7 +2626,7 @@
   }
 
   function drawGravityFields(time) {
-    if (activeLevel !== 2 && activeLevel !== 3 && activeLevel !== 4) return;
+    if (activeLevel !== 2 && activeLevel !== 3 && activeLevel !== 4 && activeLevel !== 5) return;
     for (const field of activeLevelData.gravityFields || []) {
       const x = field.x * width;
       const y = field.y * height;
@@ -2439,14 +2634,19 @@
       const fieldHeight = field.height * height;
       const isActive = player.x >= x && player.x <= x + fieldWidth &&
         player.y >= y && player.y <= y + fieldHeight;
-      const localSurface = activeLevel === 4 && field.gravityIndex !== undefined;
+      const localSurface = (activeLevel === 4 || activeLevel === 5) && field.gravityIndex !== undefined;
       const directionAligned = localSurface || field.gravityIndex === undefined || field.gravityIndex === gravityIndex;
+      const forbiddenSurface = activeLevel === 5;
       const shimmer = .5 + .5 * Math.sin(time * 2.4 + x * .01);
       context.save();
       context.fillStyle = localSurface
         ? isActive
-          ? `rgba(238, 157, 69, ${.15 + shimmer * .08})`
-          : `rgba(205, 124, 54, ${.06 + shimmer * .025})`
+          ? forbiddenSurface
+            ? `rgba(170, 127, 245, ${.16 + shimmer * .08})`
+            : `rgba(238, 157, 69, ${.15 + shimmer * .08})`
+          : forbiddenSurface
+            ? `rgba(122, 91, 192, ${.07 + shimmer * .025})`
+            : `rgba(205, 124, 54, ${.06 + shimmer * .025})`
         : isActive && directionAligned
           ? `rgba(97, 181, 220, ${.1 + shimmer * .04})`
           : isActive
@@ -2454,7 +2654,9 @@
             : 'rgba(97, 181, 220, .045)';
       context.fillRect(x, y, fieldWidth, fieldHeight);
       context.strokeStyle = localSurface
-        ? `rgba(255, 190, 104, ${isActive ? .72 + shimmer * .2 : .38 + shimmer * .16})`
+        ? forbiddenSurface
+          ? `rgba(216, 192, 255, ${isActive ? .76 + shimmer * .18 : .4 + shimmer * .16})`
+          : `rgba(255, 190, 104, ${isActive ? .72 + shimmer * .2 : .38 + shimmer * .16})`
         : isActive && directionAligned
           ? `rgba(157, 221, 246, ${.4 + shimmer * .3})`
           : field.gravityIndex !== undefined && !directionAligned
@@ -2467,17 +2669,21 @@
       if (field.gravityIndex !== undefined) {
         context.setLineDash([]);
         context.fillStyle = localSurface
-          ? isActive ? '#fff0c7' : '#f0bd7d'
+          ? forbiddenSurface
+            ? isActive ? '#fff0ff' : '#d6bbff'
+            : isActive ? '#fff0c7' : '#f0bd7d'
           : directionAligned ? 'rgba(187, 244, 255, .86)' : 'rgba(226, 187, 146, .72)';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         if (localSurface) {
           context.font = 'bold 15px sans-serif';
-          context.shadowColor = 'rgba(255, 170, 72, .8)';
+          context.shadowColor = forbiddenSurface ? 'rgba(181, 139, 255, .86)' : 'rgba(255, 170, 72, .8)';
           context.shadowBlur = isActive ? 9 : 5;
           context.fillText(['↓', '←', '↑', '→'][field.gravityIndex], x + fieldWidth / 2, y + fieldHeight / 2 - 3);
           context.shadowBlur = 0;
-          context.fillStyle = isActive ? '#fff0c7' : '#e5b57c';
+          context.fillStyle = forbiddenSurface
+            ? isActive ? '#fff0ff' : '#cbb2f1'
+            : isActive ? '#fff0c7' : '#e5b57c';
           context.font = '6px "DM Mono", monospace';
           context.fillText('GRAVITY', x + fieldWidth / 2, y + fieldHeight - 5);
         } else {
@@ -2490,7 +2696,7 @@
   }
 
   function drawGravitySwitches(time) {
-    if (activeLevel !== 4) return;
+    if (activeLevel !== 4 && activeLevel !== 5) return;
     for (const [index, gravitySwitch] of gravitySwitches.entries()) {
       const x = gravitySwitch.x * width;
       const y = gravitySwitch.y * height;
@@ -2498,43 +2704,48 @@
       const effect = gravitySwitch.effect;
       const nearby = nearbyGravitySwitch && nearbyGravitySwitch.index === index;
       const pulse = .5 + .5 * Math.sin(time * 2.6 + gravitySwitch.phase);
+      const forbidden = activeLevel === 5;
       const glow = context.createRadialGradient(x, y, 1, x, y, radius * 3);
-      glow.addColorStop(0, `rgba(255, 190, 104, ${nearby ? .34 + pulse * .16 : .18 + pulse * .1})`);
-      glow.addColorStop(1, 'rgba(255, 151, 66, 0)');
+      glow.addColorStop(0, forbidden
+        ? `rgba(181, 139, 255, ${nearby ? .38 + pulse * .16 : .2 + pulse * .1})`
+        : `rgba(255, 190, 104, ${nearby ? .34 + pulse * .16 : .18 + pulse * .1})`);
+      glow.addColorStop(1, forbidden ? 'rgba(133, 87, 211, 0)' : 'rgba(255, 151, 66, 0)');
       context.fillStyle = glow;
       context.fillRect(x - radius * 3, y - radius * 3, radius * 6, radius * 6);
 
       context.save();
       context.translate(x, y);
       context.rotate(time * .35 + effect * Math.PI * 2);
-      context.shadowColor = 'rgba(255, 174, 85, .72)';
+      context.shadowColor = forbidden ? 'rgba(177, 139, 255, .86)' : 'rgba(255, 174, 85, .72)';
       context.shadowBlur = 5 + pulse * 5 + effect * 7;
-      context.fillStyle = '#49301e';
+      context.fillStyle = forbidden ? '#342747' : '#49301e';
       context.beginPath();
       context.arc(0, 0, radius, 0, Math.PI * 2);
       context.fill();
-      context.strokeStyle = nearby || effect > 0 ? '#ffe1a3' : '#dfa65f';
+      context.strokeStyle = nearby || effect > 0
+        ? forbidden ? '#f0dcff' : '#ffe1a3'
+        : forbidden ? '#b79bda' : '#dfa65f';
       context.lineWidth = 1.6;
       context.beginPath();
       context.arc(0, 0, radius * .78, 0, Math.PI * 2);
       context.stroke();
       context.setLineDash([2, 3]);
       context.lineDashOffset = -time * 7;
-      context.strokeStyle = 'rgba(255, 210, 145, .72)';
+      context.strokeStyle = forbidden ? 'rgba(204, 177, 255, .78)' : 'rgba(255, 210, 145, .72)';
       context.lineWidth = 1;
       context.beginPath();
       context.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
       context.stroke();
       context.setLineDash([]);
       context.rotate(-(time * .35 + effect * Math.PI * 2));
-      context.fillStyle = '#fff0c7';
+      context.fillStyle = forbidden ? '#f5eaff' : '#fff0c7';
       context.font = 'bold 12px sans-serif';
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(['↓', '←', '↑', '→'][gravitySwitch.gravityIndex], 0, 0);
       if (effect > 0) {
         context.globalAlpha = effect;
-        context.strokeStyle = '#fff0c7';
+        context.strokeStyle = forbidden ? '#f5eaff' : '#fff0c7';
         context.lineWidth = 2;
         context.beginPath();
         context.arc(0, 0, radius * (1.4 + (1 - effect) * 1.4), 0, Math.PI * 2);
@@ -2548,12 +2759,16 @@
       context.save();
       context.font = '7px "DM Mono", monospace';
       const labelWidth = context.measureText(label).width + 10;
-      context.fillStyle = 'rgba(25, 16, 11, .88)';
+      context.fillStyle = forbidden ? 'rgba(24, 17, 38, .92)' : 'rgba(25, 16, 11, .88)';
       context.fillRect(x - labelWidth / 2, y - radius - 16, labelWidth, 12);
-      context.strokeStyle = nearby ? 'rgba(255, 218, 157, .76)' : 'rgba(216, 159, 93, .4)';
+      context.strokeStyle = forbidden
+        ? nearby ? 'rgba(229, 208, 255, .82)' : 'rgba(181, 149, 225, .5)'
+        : nearby ? 'rgba(255, 218, 157, .76)' : 'rgba(216, 159, 93, .4)';
       context.lineWidth = 1;
       context.strokeRect(x - labelWidth / 2 + .5, y - radius - 15.5, labelWidth - 1, 11);
-      context.fillStyle = nearby ? '#fff0c7' : '#e5b57c';
+      context.fillStyle = forbidden
+        ? nearby ? '#f5eaff' : '#d2bde9'
+        : nearby ? '#fff0c7' : '#e5b57c';
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(label, x, y - radius - 10);
@@ -2562,7 +2777,7 @@
   }
 
   function drawPuzzleCheckpoints(time) {
-    if (activeLevel !== 4) return;
+    if (activeLevel !== 4 && activeLevel !== 5) return;
     const nextCheckpointIndex = puzzleCheckpoints.findIndex((puzzleCheckpoint) => !puzzleCheckpoint.activated);
     for (const [index, puzzleCheckpoint] of puzzleCheckpoints.entries()) {
       if (!puzzleCheckpoint.activated &&
@@ -2571,7 +2786,9 @@
       const y = puzzleCheckpoint.y * height;
       const radius = Math.max(9, Math.min(width, height) * .017);
       const pulse = .5 + .5 * Math.sin(time * 2.4 + puzzleCheckpoint.phase);
-      const color = puzzleCheckpoint.activated ? '160, 255, 213' : '190, 240, 255';
+        const color = activeLevel === 5
+          ? puzzleCheckpoint.activated ? '250, 223, 157' : '207, 173, 255'
+          : puzzleCheckpoint.activated ? '160, 255, 213' : '190, 240, 255';
       const glow = context.createRadialGradient(x, y, 1, x, y, radius * 2.8);
       glow.addColorStop(0, `rgba(${color}, ${.2 + pulse * .16})`);
       glow.addColorStop(1, `rgba(${color}, 0)`);
@@ -2581,7 +2798,9 @@
       context.save();
       context.translate(x, y);
       context.rotate(Math.PI / 4);
-      context.fillStyle = puzzleCheckpoint.activated ? 'rgba(32, 92, 75, .9)' : 'rgba(33, 70, 81, .78)';
+      context.fillStyle = activeLevel === 5
+        ? puzzleCheckpoint.activated ? 'rgba(91, 67, 117, .9)' : 'rgba(54, 42, 78, .82)'
+        : puzzleCheckpoint.activated ? 'rgba(32, 92, 75, .9)' : 'rgba(33, 70, 81, .78)';
       context.fillRect(-radius * .72, -radius * .72, radius * 1.44, radius * 1.44);
       context.strokeStyle = `rgba(${color}, ${.52 + pulse * .35})`;
       context.lineWidth = 1.5;
@@ -2589,17 +2808,23 @@
       context.restore();
 
       context.save();
-      context.fillStyle = puzzleCheckpoint.activated ? '#d9fff0' : '#c9f5ff';
+      context.fillStyle = puzzleCheckpoint.activated
+        ? activeLevel === 5 ? '#fff1be' : '#d9fff0'
+        : activeLevel === 5 ? '#eee1ff' : '#c9f5ff';
       context.font = 'bold 8px "DM Mono", monospace';
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(puzzleCheckpoint.activated ? '✓' : `C${index + 1}`, x, y);
-      const label = puzzleCheckpoint.activated ? 'CHECKPOINT SAVED' : 'TOUCH TO SAVE';
+      const label = puzzleCheckpoint.activated
+        ? activeLevel === 5 ? 'ALEMBIC CHECKPOINT' : 'CHECKPOINT SAVED'
+        : 'TOUCH TO SAVE';
       context.font = '6px "DM Mono", monospace';
       const labelWidth = context.measureText(label).width + 8;
       context.fillStyle = 'rgba(8, 24, 29, .86)';
       context.fillRect(x - labelWidth / 2, y - radius - 15, labelWidth, 10);
-      context.fillStyle = puzzleCheckpoint.activated ? '#caffeb' : '#c4eff8';
+      context.fillStyle = puzzleCheckpoint.activated
+        ? activeLevel === 5 ? '#fff0bd' : '#caffeb'
+        : activeLevel === 5 ? '#e5d2ff' : '#c4eff8';
       context.fillText(label, x, y - radius - 10);
       context.restore();
     }
@@ -2821,29 +3046,32 @@
   }
 
   function drawMovingPlatforms(time) {
-    if (activeLevel !== 4) return;
+    if (activeLevel !== 4 && activeLevel !== 5) return;
     for (const platform of movingPlatforms) {
       const { screenX: x, screenY: y, screenWidth: platformWidth, screenHeight: platformHeight } = platform;
+      const forbidden = activeLevel === 5;
       const shimmer = .5 + .5 * Math.sin(time * 2 + platform.phase);
       context.save();
-      context.shadowColor = 'rgba(255, 151, 66, .48)';
+      context.shadowColor = forbidden ? 'rgba(165, 127, 255, .58)' : 'rgba(255, 151, 66, .48)';
       context.shadowBlur = 9 + shimmer * 5;
-      context.fillStyle = '#53301c';
+      context.fillStyle = forbidden ? '#352747' : '#53301c';
       context.fillRect(x, y, platformWidth, platformHeight);
       context.shadowBlur = 0;
       const stone = context.createLinearGradient(x, y, x, y + platformHeight);
-      stone.addColorStop(0, '#d08a45');
-      stone.addColorStop(.28, '#79502f');
-      stone.addColorStop(1, '#38251b');
+      stone.addColorStop(0, forbidden ? '#c8a9ff' : '#d08a45');
+      stone.addColorStop(.28, forbidden ? '#71558d' : '#79502f');
+      stone.addColorStop(1, forbidden ? '#30243e' : '#38251b');
       context.fillStyle = stone;
       context.fillRect(x, y, platformWidth, platformHeight);
-      context.fillStyle = `rgba(255, 207, 135, ${.55 + shimmer * .2})`;
+      context.fillStyle = forbidden
+        ? `rgba(227, 207, 255, ${.58 + shimmer * .2})`
+        : `rgba(255, 207, 135, ${.55 + shimmer * .2})`;
       context.fillRect(x, y, platformWidth, Math.max(2, platformHeight * .18));
-      context.strokeStyle = 'rgba(255, 203, 133, .48)';
+      context.strokeStyle = forbidden ? 'rgba(217, 191, 255, .62)' : 'rgba(255, 203, 133, .48)';
       context.lineWidth = 1;
       context.strokeRect(x + .5, y + .5, Math.max(0, platformWidth - 1), Math.max(0, platformHeight - 1));
       for (const boltX of [x + 5, x + platformWidth - 5]) {
-        context.fillStyle = '#f2bb72';
+        context.fillStyle = forbidden ? '#e4ceff' : '#f2bb72';
         context.beginPath();
         context.arc(boltX, y + platformHeight / 2, 1.4, 0, Math.PI * 2);
         context.fill();
@@ -2924,8 +3152,9 @@
   }
 
   function drawCondenserMachines(time) {
-    if (activeLevel !== 3) return;
+    if (activeLevel !== 3 && activeLevel !== 5) return;
     for (const [index, condenser] of activeLevelData.condensers.entries()) {
+      const forbidden = activeLevel === 5;
       const activated = activatedCondenserIndices.has(index);
       const activationEffect = condenserActivationEffects[index] || 0;
       const errorEffect = condenserErrorEffects[index] || 0;
@@ -2940,30 +3169,36 @@
       const glow = context.createRadialGradient(x, topY + machineHeight * .48, 1, x, topY + machineHeight * .48, machineWidth * 1.8);
       glow.addColorStop(0, errorEffect > 0
         ? `rgba(255, 104, 91, ${.42 + pulse * .2})`
-        : `rgba(94, 224, 242, ${activated ? .3 + pulse * .12 : .18 + pulse * .08})`);
-      glow.addColorStop(1, 'rgba(58, 174, 202, 0)');
+        : forbidden
+          ? `rgba(183, 142, 255, ${activated ? .34 + pulse * .14 : .2 + pulse * .1})`
+          : `rgba(94, 224, 242, ${activated ? .3 + pulse * .12 : .18 + pulse * .08})`);
+      glow.addColorStop(1, forbidden ? 'rgba(107, 92, 207, 0)' : 'rgba(58, 174, 202, 0)');
       context.fillStyle = glow;
       context.fillRect(x - machineWidth * 2, topY - 12, machineWidth * 4, machineHeight + 24);
 
       context.save();
       context.shadowColor = errorEffect > 0
         ? 'rgba(255, 106, 92, .92)'
-        : activated ? 'rgba(140, 255, 223, .78)' : 'rgba(72, 218, 241, .48)';
+        : forbidden
+          ? activated ? 'rgba(214, 188, 255, .9)' : 'rgba(155, 126, 255, .62)'
+          : activated ? 'rgba(140, 255, 223, .78)' : 'rgba(72, 218, 241, .48)';
       context.shadowBlur = (activated ? 14 : 9) + pulse * 4;
       const casing = context.createLinearGradient(x - machineWidth / 2, topY, x + machineWidth / 2, baseY);
-      casing.addColorStop(0, '#58777a');
-      casing.addColorStop(.35, '#31494d');
-      casing.addColorStop(1, '#1a2c31');
+      casing.addColorStop(0, forbidden ? '#826c9e' : '#58777a');
+      casing.addColorStop(.35, forbidden ? '#493852' : '#31494d');
+      casing.addColorStop(1, forbidden ? '#221b33' : '#1a2c31');
       context.fillStyle = casing;
       context.fillRect(x - machineWidth / 2, topY + machineHeight * .18, machineWidth, machineHeight * .78);
       context.shadowBlur = 0;
-      context.strokeStyle = 'rgba(190, 245, 245, .7)';
+      context.strokeStyle = forbidden ? 'rgba(224, 199, 255, .78)' : 'rgba(190, 245, 245, .7)';
       context.lineWidth = 1;
       context.strokeRect(x - machineWidth / 2 + 1, topY + machineHeight * .18 + 1, machineWidth - 2, machineHeight * .78 - 2);
 
-      context.fillStyle = 'rgba(111, 226, 239, .25)';
+      context.fillStyle = forbidden ? 'rgba(186, 128, 255, .26)' : 'rgba(111, 226, 239, .25)';
       context.fillRect(x - machineWidth * .25, topY + machineHeight * .38, machineWidth * .5, machineHeight * .36);
-      context.strokeStyle = `rgba(171, 248, 255, ${.58 + pulse * .25})`;
+      context.strokeStyle = forbidden
+        ? `rgba(235, 203, 255, ${.62 + pulse * .24})`
+        : `rgba(171, 248, 255, ${.58 + pulse * .25})`;
       context.lineWidth = 1.5;
       context.beginPath();
       context.moveTo(x, topY + machineHeight * .42);
@@ -2974,7 +3209,7 @@
       );
       context.stroke();
 
-      context.strokeStyle = '#8edfe7';
+      context.strokeStyle = forbidden ? '#e5c27e' : '#8edfe7';
       context.lineWidth = Math.max(2, machineWidth * .08);
       context.beginPath();
       context.moveTo(x - machineWidth * .35, baseY - machineHeight * .04);
@@ -2985,7 +3220,7 @@
       context.lineTo(x + machineWidth * .35, topY + machineHeight * .08);
       context.stroke();
 
-      context.fillStyle = '#15292e';
+      context.fillStyle = forbidden ? '#271c37' : '#15292e';
       context.beginPath();
       context.arc(x + machineWidth * .23, topY + machineHeight * .27, machineWidth * .12, 0, Math.PI * 2);
       context.fill();
@@ -2996,11 +3231,12 @@
       context.arc(x + machineWidth * .23, topY + machineHeight * .27, machineWidth * .09, 0, Math.PI * 2);
       context.stroke();
       context.fillStyle = activated ? '#baffdc' : '#b9f8ff';
+      if (forbidden) context.fillStyle = activated ? '#f5dc9a' : '#cfb9ff';
       context.fillRect(x - machineWidth * .22, baseY - 2, machineWidth * .44, 3);
 
       const indicatorColor = errorEffect > 0
         ? '#ff8b7b'
-        : activated ? '#aef8d5' : isNext ? '#ffd28f' : '#9dc8cc';
+        : activated ? (forbidden ? '#f5dc9a' : '#aef8d5') : isNext ? '#ffd28f' : forbidden ? '#cdbaf0' : '#9dc8cc';
       context.save();
       context.fillStyle = 'rgba(8, 24, 29, .94)';
       context.beginPath();
@@ -3014,6 +3250,11 @@
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(String(sequenceOrder), x - machineWidth * .23, topY + machineHeight * .51);
+      if (forbidden) {
+        context.fillStyle = '#f7e9c2';
+        context.font = 'bold 9px sans-serif';
+        context.fillText(['↓', '←', '↑', '→'][condenser.gravityIndex], x + machineWidth * .24, topY + machineHeight * .51);
+      }
       context.restore();
 
       if (errorEffect > 0) {
@@ -3029,7 +3270,7 @@
 
       if (activationEffect > 0) {
         context.globalAlpha = activationEffect;
-        context.strokeStyle = '#baffed';
+        context.strokeStyle = forbidden ? '#f4d893' : '#baffed';
         context.lineWidth = 2;
         context.beginPath();
         context.arc(x, topY + machineHeight * .52, machineWidth * (.55 + (1 - activationEffect) * 1.4), 0, Math.PI * 2);
@@ -3041,7 +3282,15 @@
       if (nearby || activated || errorEffect > 0) {
         let label;
         if (errorEffect > 0) label = 'ORDER ERROR';
-        else if (activated) label = 'ONLINE';
+        else if (activated) label = forbidden ? 'CHARGED' : 'ONLINE';
+        else if (forbidden && collectedCount < droplets.length) label = 'CATALYSTS REQUIRED';
+        else if (forbidden && gravityIndex !== condenser.gravityIndex) {
+          label = `SET ${['DOWN', 'LEFT', 'UP', 'RIGHT'][condenser.gravityIndex]}`;
+        } else if (forbidden) {
+          label = nearby && isNext
+            ? `[E] ${condenser.name}`
+            : `WAIT · STEP ${String(condenserSequenceProgress + 1).padStart(2, '0')}`;
+        }
         else if (vaporCollectedCount < vaporCollectibles.length) label = 'CHARGE REQUIRED';
         else label = isNext ? '[E] ACTIVATE' : `WAIT · STEP ${String(condenserSequenceProgress + 1).padStart(2, '0')}`;
         context.font = '7px "DM Mono", monospace';
@@ -3050,10 +3299,14 @@
         context.fillRect(x - labelWidth / 2, topY - 19, labelWidth, 13);
         context.strokeStyle = errorEffect > 0
           ? 'rgba(255, 130, 113, .9)'
-          : activated ? 'rgba(128, 246, 202, .65)' : 'rgba(110, 222, 235, .55)';
+          : activated
+            ? forbidden ? 'rgba(245, 220, 154, .76)' : 'rgba(128, 246, 202, .65)'
+            : forbidden ? 'rgba(188, 160, 255, .68)' : 'rgba(110, 222, 235, .55)';
         context.lineWidth = 1;
         context.strokeRect(x - labelWidth / 2 + .5, topY - 18.5, labelWidth - 1, 12);
-        context.fillStyle = errorEffect > 0 ? '#ffaaa0' : activated ? '#aef8d5' : '#d1faff';
+        context.fillStyle = errorEffect > 0
+          ? '#ffaaa0'
+          : activated ? forbidden ? '#f5dc9a' : '#aef8d5' : forbidden ? '#ecddff' : '#d1faff';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         context.fillText(label, x, topY - 12.5);
@@ -3088,21 +3341,21 @@
   }
 
   function drawPureElixir(time) {
-    if (activeLevel !== 3 || !pureElixirSpawned || pureElixirCollected) return;
+    if ((activeLevel !== 3 && activeLevel !== 5) || !pureElixirSpawned || pureElixirCollected) return;
     const elixir = activeLevelData.pureElixir;
     const x = elixir.x * width;
     const y = elixir.y * height + Math.sin(time * 1.8 + elixir.phase) * 3;
     const pulse = .9 + .1 * Math.sin(time * 3 + elixir.phase);
     const glow = context.createRadialGradient(x, y, 1, x, y, 34 * pulse);
     glow.addColorStop(0, 'rgba(255, 246, 190, .56)');
-    glow.addColorStop(.38, 'rgba(106, 226, 207, .26)');
-    glow.addColorStop(1, 'rgba(106, 226, 207, 0)');
+    glow.addColorStop(.38, activeLevel === 5 ? 'rgba(170, 125, 255, .32)' : 'rgba(106, 226, 207, .26)');
+    glow.addColorStop(1, activeLevel === 5 ? 'rgba(130, 89, 226, 0)' : 'rgba(106, 226, 207, 0)');
 
     context.save();
     context.globalCompositeOperation = 'lighter';
     context.fillStyle = glow;
     context.fillRect(x - 36, y - 36, 72, 72);
-    context.strokeStyle = 'rgba(255, 233, 156, .72)';
+    context.strokeStyle = activeLevel === 5 ? 'rgba(221, 193, 255, .82)' : 'rgba(255, 233, 156, .72)';
     context.lineWidth = 1;
     context.setLineDash([2, 4]);
     context.lineDashOffset = -time * 9;
@@ -3116,7 +3369,9 @@
       const sparkleX = x + Math.cos(angle) * 21;
       const sparkleY = y + Math.sin(angle) * 21;
       context.globalAlpha = .55 + .4 * Math.sin(time * 3 + index);
-      context.fillStyle = index % 2 === 0 ? '#fff5c4' : '#9ff5e1';
+      context.fillStyle = activeLevel === 5
+        ? index % 2 === 0 ? '#fff5dc' : '#d6bdff'
+        : index % 2 === 0 ? '#fff5c4' : '#9ff5e1';
       context.beginPath();
       context.arc(sparkleX, sparkleY, 1.5, 0, Math.PI * 2);
       context.fill();
@@ -3125,7 +3380,7 @@
     if (pureElixirSpawnEffect > 0) {
       const appearProgress = 1 - pureElixirSpawnEffect / 1.2;
       context.globalAlpha = 1 - appearProgress;
-      context.strokeStyle = '#fff0a8';
+      context.strokeStyle = activeLevel === 5 ? '#ead3ff' : '#fff0a8';
       context.lineWidth = 2;
       context.beginPath();
       context.arc(x, y, 12 + appearProgress * 38, 0, Math.PI * 2);
@@ -3135,9 +3390,9 @@
 
     const elixirGradient = context.createLinearGradient(x - 8, y - 12, x + 8, y + 12);
     elixirGradient.addColorStop(0, '#fff9d8');
-    elixirGradient.addColorStop(.45, '#e8d687');
-    elixirGradient.addColorStop(1, '#72ddc4');
-    context.shadowColor = 'rgba(255, 236, 156, .95)';
+    elixirGradient.addColorStop(.45, activeLevel === 5 ? '#d0a6ff' : '#e8d687');
+    elixirGradient.addColorStop(1, activeLevel === 5 ? '#7350bd' : '#72ddc4');
+    context.shadowColor = activeLevel === 5 ? 'rgba(190, 145, 255, .95)' : 'rgba(255, 236, 156, .95)';
     context.shadowBlur = 15;
     context.fillStyle = elixirGradient;
     context.beginPath();
@@ -3147,7 +3402,7 @@
     context.bezierCurveTo(x - 10, y - 1, x - 3, y - 7, x, y - 13);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = 'rgba(255, 255, 226, .9)';
+    context.strokeStyle = activeLevel === 5 ? 'rgba(252, 240, 255, .95)' : 'rgba(255, 255, 226, .9)';
     context.lineWidth = 1;
     context.stroke();
     context.fillStyle = 'rgba(255, 255, 239, .9)';
@@ -3159,10 +3414,10 @@
     context.save();
     context.font = '7px "DM Mono", monospace';
     context.textAlign = 'center';
-    context.fillStyle = '#fff0b0';
-    context.shadowColor = 'rgba(134, 241, 213, .9)';
+    context.fillStyle = activeLevel === 5 ? '#ead6ff' : '#fff0b0';
+    context.shadowColor = activeLevel === 5 ? 'rgba(185, 143, 255, .92)' : 'rgba(134, 241, 213, .9)';
     context.shadowBlur = 8;
-    context.fillText('PURE ELIXIR', x, y - 27);
+    context.fillText(activeLevel === 5 ? 'FORBIDDEN ELIXIR' : 'PURE ELIXIR', x, y - 27);
     context.restore();
   }
 
@@ -3223,31 +3478,36 @@
   }
 
   function drawBarriers(time) {
-    if (activeLevel !== 2) return;
+    if (activeLevel !== 2 && activeLevel !== 5) return;
     for (const barrier of barriers) {
+      const forbidden = activeLevel === 5;
       const length = barrier.length * width;
       const thickness = barrier.thickness * height;
       const warning = barrier.state === 'warning';
       const blink = .55 + .45 * Math.sin(time * 13 + barrier.phaseOffset);
       const color = barrier.feedbackTimer > 0
-        ? '#fff0bd'
+        ? forbidden ? '#fff0ff' : '#fff0bd'
         : warning
-          ? `rgba(255, ${Math.round(135 + blink * 80)}, 89, .98)`
-          : barrier.state === 'closed' ? '#e5a667' : '#87e5e9';
+          ? forbidden ? `rgba(210, ${Math.round(135 + blink * 75)}, 255, .98)` : `rgba(255, ${Math.round(135 + blink * 80)}, 89, .98)`
+          : barrier.state === 'closed' ? forbidden ? '#b798e8' : '#e5a667' : forbidden ? '#e0c8ff' : '#87e5e9';
 
       context.save();
       context.translate(barrier.screenX, barrier.screenY);
       context.rotate(barrier.angle);
       context.shadowColor = warning || barrier.feedbackTimer > 0
-        ? `rgba(255, 142, 79, ${.55 + blink * .4})`
-        : 'rgba(77, 208, 230, .7)';
+        ? forbidden ? `rgba(178, 113, 255, ${.58 + blink * .4})` : `rgba(255, 142, 79, ${.55 + blink * .4})`
+        : forbidden ? 'rgba(176, 134, 255, .78)' : 'rgba(77, 208, 230, .7)';
       context.shadowBlur = warning ? 14 + blink * 7 : 9;
-      context.fillStyle = barrier.state === 'closed' ? '#4a3028' : '#26343a';
+      context.fillStyle = forbidden
+        ? barrier.state === 'closed' ? '#3d2c50' : '#29223b'
+        : barrier.state === 'closed' ? '#4a3028' : '#26343a';
       context.fillRect(-length / 2 - 2, -thickness / 2 - 2, length + 4, thickness + 4);
       const metal = context.createLinearGradient(0, -thickness / 2, 0, thickness / 2);
       metal.addColorStop(0, color);
-      metal.addColorStop(.5, warning ? '#b96748' : '#568fa0');
-      metal.addColorStop(1, barrier.state === 'closed' ? '#70432f' : '#244f61');
+      metal.addColorStop(.5, forbidden ? '#765394' : warning ? '#b96748' : '#568fa0');
+      metal.addColorStop(1, forbidden
+        ? barrier.state === 'closed' ? '#443056' : '#302748'
+        : barrier.state === 'closed' ? '#70432f' : '#244f61');
       context.fillStyle = metal;
       context.fillRect(-length / 2, -thickness / 2, length, thickness);
       context.shadowBlur = 0;
@@ -3268,7 +3528,9 @@
       if (warning) {
         context.save();
         context.globalAlpha = .4 + blink * .45;
-        context.strokeStyle = barrier.waitingForClear ? '#ffdb8d' : '#ff975b';
+        context.strokeStyle = forbidden
+          ? barrier.waitingForClear ? '#fff0bd' : '#d0a6ff'
+          : barrier.waitingForClear ? '#ffdb8d' : '#ff975b';
         context.lineWidth = 1.5;
         context.setLineDash([3, 4]);
         context.beginPath();
@@ -3303,11 +3565,13 @@
         context.lineDashOffset = -time * 9;
         context.strokeStyle = activeLevel === 2
           ? 'rgba(255, 157, 118, .4)'
-          : activeLevel === 3 ? 'rgba(126, 234, 245, .4)' : 'rgba(255, 195, 115, .34)';
+          : activeLevel === 3 ? 'rgba(126, 234, 245, .4)'
+            : activeLevel === 5 ? 'rgba(199, 168, 255, .42)' : 'rgba(255, 195, 115, .34)';
         context.lineWidth = 1;
         context.shadowColor = activeLevel === 2
           ? 'rgba(239, 97, 75, .68)'
-          : activeLevel === 3 ? 'rgba(63, 206, 232, .7)' : 'rgba(255, 157, 71, .58)';
+          : activeLevel === 3 ? 'rgba(63, 206, 232, .7)'
+            : activeLevel === 5 ? 'rgba(161, 112, 255, .76)' : 'rgba(255, 157, 71, .58)';
         context.shadowBlur = 5;
         context.stroke();
         context.restore();
@@ -3322,10 +3586,10 @@
           context.globalAlpha = pulse;
           context.fillStyle = activeLevel === 2
             ? '#ffc0a0'
-            : activeLevel === 3 ? '#c1f8ff' : '#ffd394';
+            : activeLevel === 3 ? '#c1f8ff' : activeLevel === 5 ? '#e5d2ff' : '#ffd394';
           context.shadowColor = activeLevel === 2
             ? '#ef795f'
-            : activeLevel === 3 ? '#69dce9' : '#f19a4f';
+            : activeLevel === 3 ? '#69dce9' : activeLevel === 5 ? '#ad7fff' : '#f19a4f';
           context.shadowBlur = 7;
           context.beginPath();
           context.moveTo(4, 0);
@@ -3342,14 +3606,18 @@
 
   function drawExitFlask(time) {
     const vaporTheme = activeLevel === 3;
+    const forbiddenTheme = activeLevel === 5;
     const scale = clamp(width / 800, .65, 1.05);
     const x = exitFlask.screenX;
     const y = exitFlask.screenY + Math.sin(time * 2 + exitFlask.phase) * 2;
     const pulse = .9 + .1 * Math.sin(time * 3.2 + exitFlask.phase);
     const glow = context.createRadialGradient(x, y, 1, x, y, 35 * scale * pulse);
-    glow.addColorStop(0, vaporTheme ? 'rgba(177, 248, 255, .54)' : 'rgba(255, 202, 105, .52)');
-    glow.addColorStop(.42, vaporTheme ? 'rgba(51, 194, 216, .24)' : 'rgba(241, 135, 49, .2)');
-    glow.addColorStop(1, vaporTheme ? 'rgba(51, 194, 216, 0)' : 'rgba(241, 135, 49, 0)');
+    glow.addColorStop(0, vaporTheme ? 'rgba(177, 248, 255, .54)'
+      : forbiddenTheme ? 'rgba(210, 178, 255, .58)' : 'rgba(255, 202, 105, .52)');
+    glow.addColorStop(.42, vaporTheme ? 'rgba(51, 194, 216, .24)'
+      : forbiddenTheme ? 'rgba(139, 94, 210, .28)' : 'rgba(241, 135, 49, .2)');
+    glow.addColorStop(1, vaporTheme ? 'rgba(51, 194, 216, 0)'
+      : forbiddenTheme ? 'rgba(139, 94, 210, 0)' : 'rgba(241, 135, 49, 0)');
     context.fillStyle = glow;
     context.fillRect(x - 38 * scale, y - 38 * scale, 76 * scale, 76 * scale);
 
@@ -3357,7 +3625,8 @@
     context.translate(x, y);
     context.scale(scale, scale);
     context.globalAlpha = .86 + pulse * .14;
-    context.shadowColor = vaporTheme ? 'rgba(90, 225, 240, .94)' : 'rgba(255, 165, 70, .92)';
+    context.shadowColor = vaporTheme ? 'rgba(90, 225, 240, .94)'
+      : forbiddenTheme ? 'rgba(186, 143, 255, .95)' : 'rgba(255, 165, 70, .92)';
     context.shadowBlur = 13;
 
     context.beginPath();
@@ -3372,17 +3641,22 @@
     context.lineTo(-4, -7);
     context.closePath();
     const glass = context.createLinearGradient(-10, -12, 10, 12);
-    glass.addColorStop(0, vaporTheme ? 'rgba(226, 255, 255, .98)' : 'rgba(255, 235, 174, .96)');
-    glass.addColorStop(.4, vaporTheme ? 'rgba(87, 211, 225, .9)' : 'rgba(235, 157, 69, .88)');
-    glass.addColorStop(1, vaporTheme ? 'rgba(25, 86, 100, .98)' : 'rgba(111, 54, 29, .96)');
+    glass.addColorStop(0, vaporTheme ? 'rgba(226, 255, 255, .98)'
+      : forbiddenTheme ? 'rgba(245, 231, 255, .98)' : 'rgba(255, 235, 174, .96)');
+    glass.addColorStop(.4, vaporTheme ? 'rgba(87, 211, 225, .9)'
+      : forbiddenTheme ? 'rgba(177, 129, 234, .92)' : 'rgba(235, 157, 69, .88)');
+    glass.addColorStop(1, vaporTheme ? 'rgba(25, 86, 100, .98)'
+      : forbiddenTheme ? 'rgba(57, 39, 87, .98)' : 'rgba(111, 54, 29, .96)');
     context.fillStyle = glass;
     context.fill();
-    context.strokeStyle = vaporTheme ? 'rgba(207, 251, 255, .96)' : 'rgba(255, 222, 154, .92)';
+    context.strokeStyle = vaporTheme ? 'rgba(207, 251, 255, .96)'
+      : forbiddenTheme ? 'rgba(240, 218, 255, .98)' : 'rgba(255, 222, 154, .92)';
     context.lineWidth = 1.3;
     context.stroke();
 
     context.shadowBlur = 0;
-    context.fillStyle = vaporTheme ? 'rgba(103, 226, 239, .93)' : 'rgba(255, 201, 99, .9)';
+    context.fillStyle = vaporTheme ? 'rgba(103, 226, 239, .93)'
+      : forbiddenTheme ? 'rgba(201, 160, 255, .94)' : 'rgba(255, 201, 99, .9)';
     context.beginPath();
     context.moveTo(-9, 5);
     context.quadraticCurveTo(0, 1, 9, 5);
@@ -3392,7 +3666,7 @@
     context.closePath();
     context.fill();
 
-    context.fillStyle = vaporTheme ? '#c8faff' : '#ffdb98';
+    context.fillStyle = vaporTheme ? '#c8faff' : forbiddenTheme ? '#f0dfff' : '#ffdb98';
     context.fillRect(-5, -19, 10, 4);
     context.strokeStyle = 'rgba(255, 244, 208, .88)';
     context.lineWidth = 1;
@@ -3534,7 +3808,7 @@
     const bob = started ? Math.sin(time * 5) * 1.6 : Math.sin(time * 2.2) * 1;
     const x = player.x;
     const y = player.y + bob;
-    if (activeLevel === 4) {
+    if (activeLevel === 4 || activeLevel === 5) {
       context.translate(x, y);
       context.rotate(-environmentRotation);
       context.translate(-x, -y);
@@ -3599,7 +3873,8 @@
   }
 
   function drawDroplets(time) {
-    const nextPuzzleDrop = activeLevel === 4 ? droplets.find((droplet) => !droplet.collected) : null;
+    const hasGravityPuzzle = activeLevel === 4 || activeLevel === 5;
+    const nextPuzzleDrop = hasGravityPuzzle ? droplets.find((droplet) => !droplet.collected) : null;
     for (const droplet of droplets) {
       if (droplet.collected) continue;
       const bob = Math.sin(time * 1.8 + droplet.phase) * 4;
@@ -3607,8 +3882,10 @@
       const y = droplet.screenY + bob;
       const pulse = .9 + .1 * Math.sin(time * 3 + droplet.phase);
       const glow = context.createRadialGradient(x, y, 1, x, y, 28 * pulse);
-      glow.addColorStop(0, activeLevel === 3 ? 'rgba(167, 248, 255, .55)' : 'rgba(255, 190, 92, .48)');
-      glow.addColorStop(1, activeLevel === 3 ? 'rgba(58, 194, 216, 0)' : 'rgba(255, 143, 49, 0)');
+      glow.addColorStop(0, activeLevel === 3 ? 'rgba(167, 248, 255, .55)'
+        : activeLevel === 5 ? 'rgba(217, 171, 255, .58)' : 'rgba(255, 190, 92, .48)');
+      glow.addColorStop(1, activeLevel === 3 ? 'rgba(58, 194, 216, 0)'
+        : activeLevel === 5 ? 'rgba(139, 77, 220, 0)' : 'rgba(255, 143, 49, 0)');
       context.fillStyle = glow;
       context.fillRect(x - 30, y - 32, 60, 64);
 
@@ -3616,10 +3893,10 @@
       context.translate(x, y);
       context.scale(pulse, pulse);
       const sprite = context.createLinearGradient(-8, -14, 8, 13);
-      sprite.addColorStop(0, activeLevel === 3 ? '#f0ffff' : activeLevel === 2 ? '#ffe0bd' : '#fff0b0');
-      sprite.addColorStop(.28, activeLevel === 3 ? '#a4f5ff' : activeLevel === 2 ? '#ffac72' : '#ffc45f');
-      sprite.addColorStop(.68, activeLevel === 3 ? '#39bed1' : activeLevel === 2 ? '#d95f3f' : '#e78a32');
-      sprite.addColorStop(1, activeLevel === 3 ? '#155766' : activeLevel === 2 ? '#7c2d2b' : '#a84e24');
+      sprite.addColorStop(0, activeLevel === 3 ? '#f0ffff' : activeLevel === 2 ? '#ffe0bd' : activeLevel === 5 ? '#fff1ff' : '#fff0b0');
+      sprite.addColorStop(.28, activeLevel === 3 ? '#a4f5ff' : activeLevel === 2 ? '#ffac72' : activeLevel === 5 ? '#d1a5ff' : '#ffc45f');
+      sprite.addColorStop(.68, activeLevel === 3 ? '#39bed1' : activeLevel === 2 ? '#d95f3f' : activeLevel === 5 ? '#8a4ccd' : '#e78a32');
+      sprite.addColorStop(1, activeLevel === 3 ? '#155766' : activeLevel === 2 ? '#7c2d2b' : activeLevel === 5 ? '#432064' : '#a84e24');
       context.beginPath();
       context.moveTo(0, -14);
       context.bezierCurveTo(-3, -8, -12, 1, -11, 6);
@@ -3629,7 +3906,8 @@
       context.closePath();
       context.fillStyle = sprite;
       context.fill();
-      context.strokeStyle = activeLevel === 3 ? 'rgba(202, 250, 255, .92)' : 'rgba(255, 224, 159, .76)';
+      context.strokeStyle = activeLevel === 3 ? 'rgba(202, 250, 255, .92)'
+        : activeLevel === 5 ? 'rgba(242, 219, 255, .94)' : 'rgba(255, 224, 159, .76)';
       context.lineWidth = 1;
       context.stroke();
       context.fillStyle = 'rgba(255, 248, 211, .9)';
@@ -3638,7 +3916,7 @@
       context.fill();
       context.restore();
 
-      if (activeLevel === 4 && droplet.gravityIndex !== undefined) {
+      if (hasGravityPuzzle && droplet.gravityIndex !== undefined) {
         const isNext = droplet === nextPuzzleDrop;
         const badgeY = y + 25;
         context.save();
@@ -3821,7 +4099,8 @@
     const playerRight = player.x + 12;
     const playerTop = player.y - 19;
     const playerBottom = player.y + 18;
-    const nextPuzzleDropIndex = activeLevel === 4
+    const hasGravityPuzzle = activeLevel === 4 || activeLevel === 5;
+    const nextPuzzleDropIndex = hasGravityPuzzle
       ? droplets.findIndex((droplet) => !droplet.collected)
       : -1;
 
@@ -3832,13 +4111,13 @@
       const distanceX = droplet.screenX - closestX;
       const distanceY = droplet.screenY - closestY;
       if (distanceX * distanceX + distanceY * distanceY > 13 * 13) continue;
-      if (activeLevel === 4 && index !== nextPuzzleDropIndex) {
+      if (hasGravityPuzzle && index !== nextPuzzleDropIndex) {
         gravityFeedback = `RECOVER DROP ${String(nextPuzzleDropIndex + 1).padStart(2, '0')} FIRST`;
         gravityFeedbackTimer = 2.4;
         updateObjectiveHud();
         continue;
       }
-      if (activeLevel === 4 && gravityIndex !== droplet.gravityIndex) {
+      if (hasGravityPuzzle && gravityIndex !== droplet.gravityIndex) {
         showGravityRequirementFeedback(`DROP ${String(index + 1).padStart(2, '0')}`, droplet.gravityIndex);
         continue;
       }
@@ -3848,11 +4127,13 @@
       collectibleValue.textContent = `${collectedCount} / ${droplets.length}`;
       spawnPickupBurst(droplet.screenX, droplet.screenY);
       playCollectSoundPlaceholder();
-      if (activeLevel === 4) {
+      if (hasGravityPuzzle) {
         if (collectedCount === droplets.length) {
           gravityPuzzleComplete = true;
           gravityShiftFlash = .42;
-          gravityFeedback = 'ALL SEALS ALIGNED · ESCAPE ELIXIRS RELEASED';
+          gravityFeedback = activeLevel === 5
+            ? 'ALL CATALYSTS CHARGED · ALEMBIC MACHINES RELEASED'
+            : 'ALL SEALS ALIGNED · ESCAPE ELIXIRS RELEASED';
           gravityFeedbackTimer = 4.5;
           updatePureElixirHud();
         } else {
@@ -3867,7 +4148,7 @@
   }
 
   function collectPureElixir() {
-    if (activeLevel !== 3 || !pureElixirSpawned || pureElixirCollected) return;
+    if ((activeLevel !== 3 && activeLevel !== 5) || !pureElixirSpawned || pureElixirCollected) return;
     const elixir = activeLevelData.pureElixir;
     const elixirX = elixir.x * width;
     const elixirY = elixir.y * height;
@@ -4158,7 +4439,7 @@
       inputX *= Math.SQRT1_2;
       inputY *= Math.SQRT1_2;
     }
-    if (activeLevel === 4) {
+    if (activeLevel === 4 || activeLevel === 5) {
       const screenInputX = inputX;
       const screenInputY = inputY;
       const cosine = Math.cos(environmentRotation);
@@ -4180,12 +4461,12 @@
     const acceleration = 1100;
     const maxSpeed = 235;
     const gravityField = getGravityFieldAtPlayer();
-    const effectiveGravityIndex = activeLevel === 4 && gravityField && gravityField.gravityIndex !== undefined
+    const effectiveGravityIndex = (activeLevel === 4 || activeLevel === 5) && gravityField && gravityField.gravityIndex !== undefined
       ? gravityField.gravityIndex
       : gravityIndex;
     const gravity = gravityDirections[effectiveGravityIndex];
     const gravityStrength = gravityField &&
-      (activeLevel === 4 || gravityField.gravityIndex === undefined || gravityField.gravityIndex === gravityIndex)
+      ((activeLevel === 4 || activeLevel === 5) || gravityField.gravityIndex === undefined || gravityField.gravityIndex === gravityIndex)
       ? gravityField.strength
       : 120;
     player.vx += inputX * acceleration * delta;
@@ -4211,7 +4492,7 @@
     movePlayerAxis('x', delta);
     movePlayerAxis('y', delta);
     updateEnvironmentRotation(delta);
-    if (activeLevel === 4) updateGravityHud();
+    if (activeLevel === 4 || activeLevel === 5) updateGravityHud();
     const distanceMoved = Math.hypot(player.x - previousX, player.y - previousY);
     const previousNearbyCondenser = nearbyCondenser ? nearbyCondenser.index : -1;
     const previousNearbyValve = nearbyControlValve ? nearbyControlValve.index : -1;
@@ -4297,7 +4578,7 @@
     }
     if (!gameOver && !levelComplete && started && movementKeys.includes(key) && !keys.has(key)) {
       keys.add(key);
-      if (activeLevel !== 2 && activeLevel !== 4) {
+      if (activeLevel !== 2 && activeLevel !== 4 && activeLevel !== 5) {
         movementActions += 1;
         if (movementActions === 5) {
           movementActions = 0;
@@ -4323,6 +4604,7 @@
   level3BackButton.addEventListener('click', returnToLevel2Results);
   level4StartButton.addEventListener('click', beginLevel4);
   level4BackButton.addEventListener('click', returnToLevel3Results);
+  level5StartButton.addEventListener('click', beginLevel5);
   level5BackButton.addEventListener('click', returnToLevel4Results);
 
   resize();

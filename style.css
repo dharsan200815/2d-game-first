@@ -814,7 +814,7 @@ button { font: inherit; }
   pointer-events: none;
 }
 
-.level2-title-screen[hidden], .level3-title-screen[hidden], .level4-title-screen[hidden] { display: none; }
+.level2-title-screen[hidden], .level3-title-screen[hidden], .level4-title-screen[hidden], .level5-title-screen[hidden] { display: none; }
 
 .level2-title-screen {
   background:
@@ -919,6 +919,54 @@ button { font: inherit; }
 
 .level4-actions { display: grid; justify-items: center; gap: 10px; }
 .level4-actions .begin-button { border-color: rgba(235, 174, 98, .58); }
+
+.level5-title-screen {
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 54% 46%, rgba(86, 57, 134, .62), rgba(20, 15, 34, .93) 70%),
+    #100e1a;
+}
+
+.level5-title-screen .intro-kicker { color: #c7a8ff; }
+.level5-title-screen .intro-kicker span {
+  background: #c49bff;
+  box-shadow: 0 0 12px rgba(181, 133, 255, .92);
+}
+.level5-title-screen .intro-card h2 em { color: #caa8ff; }
+
+.level5-briefing {
+  display: grid;
+  gap: 7px;
+  max-width: 290px;
+  margin: 0 auto 22px;
+  text-align: left;
+}
+
+.level5-briefing div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-left: 1px solid rgba(187, 153, 255, .58);
+  background: rgba(34, 24, 53, .68);
+  font-family: var(--mono);
+}
+
+.level5-briefing span {
+  color: #a997c8;
+  font-size: 7px;
+  letter-spacing: .12em;
+}
+
+.level5-briefing strong {
+  color: #e2d0ff;
+  font-size: 8px;
+  font-weight: 400;
+}
+
+.level5-actions { display: grid; justify-items: center; gap: 10px; }
+.level5-actions .begin-button { border-color: rgba(195, 164, 255, .66); }
+.level5-title-screen .begin-button { background: linear-gradient(110deg, #8160b4, #634489); }
 
 .completion-status {
   width: fit-content;
