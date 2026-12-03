@@ -60,6 +60,14 @@
   const completionFourthDrop = document.getElementById('completion-fourth-drop');
   const completionCoolantRow = document.getElementById('completion-coolant-row');
   const completionCoolantLabel = document.getElementById('completion-coolant-label');
+  const completionEscapeElixirRows = [
+    document.getElementById('completion-escape-elixir-1'),
+    document.getElementById('completion-escape-elixir-2')
+  ];
+  const completionEscapeElixirLabels = [
+    document.getElementById('completion-escape-elixir-label-1'),
+    document.getElementById('completion-escape-elixir-label-2')
+  ];
   const completionItemLabels = [
     document.getElementById('completion-item-1'),
     document.getElementById('completion-item-2'),
@@ -76,6 +84,10 @@
   const scoreHazardsLabel = document.getElementById('score-hazards-label');
   const completionHitsLabel = document.getElementById('completion-hits-label');
   const scoreHeat = document.getElementById('score-heat');
+  const scoreElixirRow = document.getElementById('score-elixir-row');
+  const scoreElixirs = document.getElementById('score-elixirs');
+  const scoreEscapeBonusRow = document.getElementById('score-escape-bonus-row');
+  const scoreEscapeBonus = document.getElementById('score-escape-bonus');
   const completionProgressButton = document.getElementById('completion-progress-button');
   const completionProgressLabel = document.getElementById('completion-progress-label');
   const level2Message = document.getElementById('level2-message');
@@ -88,6 +100,8 @@
   const level4TitleScreen = document.getElementById('level4-title-screen');
   const level4StartButton = document.getElementById('level4-start-button');
   const level4BackButton = document.getElementById('level4-back-button');
+  const level5TitleScreen = document.getElementById('level5-title-screen');
+  const level5BackButton = document.getElementById('level5-back-button');
   const hintAtmosphere = document.getElementById('hint-atmosphere');
   const hintInteractKey = document.getElementById('hint-interact-key');
   const hintInteractCopy = document.getElementById('hint-interact-copy');
@@ -357,16 +371,17 @@
     const levelFourComplete = activeLevel === 4;
     const progressionUnlocked = levelOneComplete ? level2Unlocked
       : levelTwoComplete ? level3Unlocked
-        : levelThreeComplete ? level4Unlocked : false;
-    completionProgressButton.disabled = levelFourComplete;
+        : levelThreeComplete ? level4Unlocked
+          : levelFourComplete ? level5Unlocked : false;
+    completionProgressButton.disabled = levelFourComplete && !level5Unlocked;
     completionProgressButton.classList.toggle('is-unlocked', progressionUnlocked || levelFourComplete);
     completionProgressButton.setAttribute('aria-pressed', String(progressionUnlocked || levelFourComplete));
-    completionActions.classList.toggle('is-single', levelFourComplete);
+    completionActions.classList.toggle('is-single', levelFourComplete && !level5Unlocked);
     completionProgressLabel.textContent = levelOneComplete
       ? (level2Unlocked ? 'ENTER RESIN LABYRINTH' : 'UNLOCK LEVEL 2')
       : levelTwoComplete ? 'CONTINUE TO LEVEL 3'
         : levelThreeComplete ? 'CONTINUE TO LEVEL 4'
-          : levelFourComplete ? 'EXPEDITION COMPLETE' : 'CONTINUE';
+          : levelFourComplete ? 'CONTINUE TO LEVEL 5' : 'CONTINUE';
     completionRestartLabel.textContent = levelOneComplete
       ? 'REPLAY LEVEL 1'
       : levelTwoComplete ? 'REPLAY RESIN LABYRINTH'
@@ -381,7 +396,7 @@
         : levelThreeComplete
           ? 'VAPOR CONDENSATION CLEARED · LEVEL 4 UNLOCKED.'
           : levelFourComplete
-            ? 'THE SHIFTING CAVERN IS CLEARED · YOUR FIELD JOURNAL IS COMPLETE.'
+            ? 'LEVEL 5 UNLOCKED · CONTINUE TO THE NEXT JOURNAL ENTRY.'
             : 'THE RESIN LABYRINTH IS CLEARED · REPLAY IT OR RETURN TO LEVEL 1.';
   }
 
@@ -402,6 +417,7 @@
     }
     if (activeLevel === 2) showLevel3Title();
     if (activeLevel === 3) showLevel4Title();
+    if (activeLevel === 4) showLevel5Title();
   }
 
   function showLevel3Title() {
@@ -418,6 +434,13 @@
     level4StartButton.focus();
   }
 
+  function showLevel5Title() {
+    if (!levelComplete || activeLevel !== 4 || !level5Unlocked) return;
+    completionScreen.hidden = true;
+    level5TitleScreen.hidden = false;
+    level5BackButton.focus();
+  }
+
   function returnToLevel2Results() {
     level3TitleScreen.hidden = true;
     completionScreen.hidden = false;
@@ -426,6 +449,12 @@
 
   function returnToLevel3Results() {
     level4TitleScreen.hidden = true;
+    completionScreen.hidden = false;
+    completionProgressButton.focus();
+  }
+
+  function returnToLevel4Results() {
+    level5TitleScreen.hidden = true;
     completionScreen.hidden = false;
     completionProgressButton.focus();
   }
@@ -614,21 +643,28 @@
     keys.clear();
     if (activeLevel === 2) level3Unlocked = true;
     if (activeLevel === 3) level4Unlocked = true;
+    if (activeLevel === 4) level5Unlocked = true;
     const dropletScore = collectedCount * 1000;
     const vitalityScore = health * 250;
     const resinScore = Math.max(0, 500 - resinHits * 100);
     const heatScore = Math.round((maxHeat - heat) * 5);
-    const finalScore = dropletScore + vitalityScore + resinScore + heatScore;
+    const elixirScore = activeLevel === 4 ? getCollectedEscapeElixirCount() * 500 : 0;
+    const escapeBonus = activeLevel === 4 ? 2500 : 0;
+    const finalScore = dropletScore + vitalityScore + resinScore + heatScore + elixirScore + escapeBonus;
     completionScore.textContent = finalScore.toLocaleString('en-US');
     scoreDrops.textContent = `+${dropletScore.toLocaleString('en-US')}`;
     scoreVitals.textContent = `+${vitalityScore.toLocaleString('en-US')}`;
     scoreHazards.textContent = `+${resinScore.toLocaleString('en-US')}`;
     scoreHeat.textContent = `+${heatScore.toLocaleString('en-US')}`;
+    scoreElixirRow.hidden = activeLevel !== 4;
+    scoreElixirs.textContent = `+${elixirScore.toLocaleString('en-US')}`;
+    scoreEscapeBonusRow.hidden = activeLevel !== 4;
+    scoreEscapeBonus.textContent = `+${escapeBonus.toLocaleString('en-US')}`;
     completionLevelName.textContent = `Level ${activeLevel}`;
     completionKicker.textContent = activeLevel === 1
       ? 'THE HOLLOW RELEASES ITS LIGHT'
       : activeLevel === 2 ? 'THE RESIN MAZE IS CONQUERED'
-        : activeLevel === 3 ? 'THE VAPOR CHAMBER IS AT PEACE' : 'THE SHIFTING CAVERN YIELDS ITS LIGHT';
+        : activeLevel === 3 ? 'THE VAPOR CHAMBER IS AT PEACE' : 'THE SHIFTING CAVERN CONQUERED';
     completionCopy.textContent = activeLevel === 1
       ? 'Every amber droplet is secured. You found the exit flask and kept the brew from boiling over.'
       : activeLevel === 2
@@ -636,10 +672,21 @@
         : activeLevel === 3
           ? 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.'
           : 'All four gravity seals were aligned, both escape elixirs recovered, and the final resin lane crossed. You opened the gate and reached the exit flask.';
-    completionStatus.textContent = `LEVEL ${activeLevel} STATUS · COMPLETE`;
-    scoreHazardsLabel.textContent = activeLevel === 3 ? 'VAPOR AVOIDANCE' : activeLevel === 4 ? 'CINDER AVOIDANCE' : 'RESIN AVOIDANCE';
-    completionHitsLabel.textContent = activeLevel === 3 ? 'VAPOR HITS' : activeLevel === 4 ? 'CINDER HITS' : 'RESIN HITS';
+    completionStatus.textContent = activeLevel === 4
+      ? 'LEVEL 4 VICTORY · LEVEL 5 UNLOCKED'
+      : `LEVEL ${activeLevel} STATUS · COMPLETE`;
+    scoreHazardsLabel.textContent = activeLevel === 3
+      ? 'VAPOR AVOIDANCE'
+      : activeLevel === 4 ? 'HAZARD AVOIDANCE' : 'RESIN AVOIDANCE';
+    completionHitsLabel.textContent = activeLevel === 3
+      ? 'VAPOR HITS'
+      : activeLevel === 4 ? 'HAZARD HITS' : 'RESIN HITS';
     completionFourthDrop.hidden = droplets.length < 4;
+    completionEscapeElixirRows.forEach((row, index) => {
+      row.hidden = activeLevel !== 4;
+      completionEscapeElixirLabels[index].textContent =
+        `Escape elixir ${String(index + 1).padStart(2, '0')} · ${escapeElixirs[index] && escapeElixirs[index].collected ? 'Secured' : 'Missing'}`;
+    });
     completionCoolantRow.hidden = activeLevel !== 2 || coolantDrops.length === 0;
     completionCoolantLabel.textContent = `Coolant ${coolantCollectedCount}/${coolantDrops.length}`;
     completionVitals.textContent = `${health} / ${maxHealth}`;
@@ -649,7 +696,9 @@
     completionScreen.hidden = false;
     updateCompletionActions();
     updateObjectiveHud();
-    (activeLevel === 1 && !level2Unlocked ? completionProgressButton : completionRestartButton).focus();
+    (activeLevel === 1 && !level2Unlocked || activeLevel === 4
+      ? completionProgressButton
+      : completionRestartButton).focus();
   }
 
   function restartLevel() {
@@ -762,6 +811,7 @@
     level2TitleScreen.hidden = true;
     level3TitleScreen.hidden = true;
     level4TitleScreen.hidden = true;
+    level5TitleScreen.hidden = true;
     for (const platform of movingPlatforms) platform.elapsed = 0;
     for (const gravitySwitch of gravitySwitches) gravitySwitch.effect = 0;
     syncMovingPlatforms();
@@ -859,6 +909,7 @@
     level2TitleScreen.hidden = true;
     level3TitleScreen.hidden = true;
     level4TitleScreen.hidden = true;
+    level5TitleScreen.hidden = true;
   }
 
   function drawResinHazards(time) {
@@ -1413,6 +1464,7 @@
   let level2Unlocked = false;
   let level3Unlocked = false;
   let level4Unlocked = false;
+  let level5Unlocked = false;
   let resinHits = 0;
   let gateUnlocked = false;
   let gateFeedbackTimer = 0;
@@ -4171,6 +4223,7 @@
   level3BackButton.addEventListener('click', returnToLevel2Results);
   level4StartButton.addEventListener('click', beginLevel4);
   level4BackButton.addEventListener('click', returnToLevel3Results);
+  level5BackButton.addEventListener('click', returnToLevel4Results);
 
   resize();
   updateLevelHud();

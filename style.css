@@ -1159,6 +1159,8 @@ button { font: inherit; }
   letter-spacing: .04em;
 }
 
+.score-breakdown div[hidden] { display: none; }
+
 .score-breakdown strong {
   color: #e9bd7d;
   font-weight: 400;
@@ -1214,6 +1216,16 @@ button { font: inherit; }
   border-radius: 50%;
   background: #65d9ff;
   box-shadow: 0 0 8px rgba(89, 205, 255, .9);
+}
+
+.item-elixir {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 10px;
+  border: 1px solid #caffeb;
+  border-radius: 45% 45% 55% 55%;
+  background: linear-gradient(#e9ffe0, #57c8aa);
+  box-shadow: 0 0 8px rgba(94, 232, 198, .85);
 }
 
 .item-flask {

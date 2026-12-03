@@ -193,9 +193,22 @@
             </button>
             <button class="level2-back-button" id="level4-back-button" type="button">BACK TO LEVEL 3 RESULTS</button>
           </div>
-          <p class="control-note">MOVE WITH WASD · GRAVITY SHIFTS EVERY 5 PRESSES · REST TO COOL</p>
+          <p class="control-note">MOVE WITH WASD · ACTIVATE SWITCHES WITH E · MANAGE HEAT</p>
         </div>
         <div class="edition-note"><span>FIELD JOURNAL</span><span>NO. 004 — THE SHIFTING CAVERN</span></div>
+      </section>
+
+      <section class="start-screen level4-title-screen" id="level5-title-screen" aria-labelledby="level5-title" hidden>
+        <div class="intro-card">
+          <p class="eyebrow intro-kicker"><span></span> FIELD JOURNAL · CHAPTER 005 UNLOCKED</p>
+          <h2 id="level5-title">A new<br><em>expedition.</em></h2>
+          <p class="intro-copy">Level 5 is unlocked in your field journal. Its chamber is not part of this build yet; you can return to the Level 4 victory or replay The Shifting Cavern.</p>
+          <div class="level4-briefing">
+            <div><span>STATUS</span><strong>LEVEL 5 UNLOCKED</strong></div>
+            <div><span>JOURNAL</span><strong>CHAPTER 005 · READY</strong></div>
+          </div>
+          <button class="level2-back-button" id="level5-back-button" type="button">RETURN TO LEVEL 4 VICTORY</button>
+        </div>
       </section>
 
       <section class="game-over-screen" id="game-over-screen" aria-labelledby="game-over-title" hidden>
@@ -227,6 +240,8 @@
               <div><span>VITALITY</span><strong id="score-vitals">+0</strong></div>
               <div><span id="score-hazards-label">RESIN AVOIDANCE</span><strong id="score-hazards">+0</strong></div>
               <div><span>HEAT CONTROL</span><strong id="score-heat">+0</strong></div>
+              <div id="score-elixir-row" hidden><span>ELIXIR BONUS</span><strong id="score-elixirs">+0</strong></div>
+              <div id="score-escape-bonus-row" hidden><span>ESCAPE BONUS</span><strong id="score-escape-bonus">+0</strong></div>
             </div>
           </div>
           <div class="collected-items" aria-label="Collected items summary">
@@ -236,6 +251,8 @@
               <div><span class="item-gem" aria-hidden="true"></span><span id="completion-item-2">Amber drop 02</span></div>
               <div><span class="item-gem" aria-hidden="true"></span><span id="completion-item-3">Amber drop 03</span></div>
               <div id="completion-fourth-drop" hidden><span class="item-gem" aria-hidden="true"></span><span id="completion-item-4">Amber drop 04</span></div>
+              <div id="completion-escape-elixir-1" hidden><span class="item-elixir" aria-hidden="true"></span><span id="completion-escape-elixir-label-1">Escape elixir 01 · Secured</span></div>
+              <div id="completion-escape-elixir-2" hidden><span class="item-elixir" aria-hidden="true"></span><span id="completion-escape-elixir-label-2">Escape elixir 02 · Secured</span></div>
               <div id="completion-coolant-row" hidden><span class="item-coolant" aria-hidden="true"></span><span id="completion-coolant-label">Coolant 0/2</span></div>
               <div><span class="item-flask" aria-hidden="true">⚗</span><span>Exit flask</span></div>
             </div>
