@@ -138,7 +138,9 @@
     gravitySurfaceLabel.hidden = !activeSurface;
     gravityControlNote.hidden = activeLevel !== 3 && activeLevel !== 4;
     if (activeLevel === 4) {
-      gravityControlNote.textContent = activeSurface ? 'LOCAL GRAVITY · INPUT READY' : 'TAP MOVE 5X TO SHIFT';
+      gravityControlNote.textContent = nearbyGravitySwitch
+        ? `PRESS E · ${gravityDirections[nearbyGravitySwitch.gravitySwitch.gravityIndex].label}`
+        : activeSurface ? 'LOCAL GRAVITY · INPUT READY' : 'FIND SWITCH · PRESS E';
     }
     const timerText = timedGravity
       ? `NEXT SHIFT IN ${Math.max(1, Math.ceil(gravityShiftInterval - gravityCycleElapsed))}S`
@@ -234,6 +236,9 @@
     if (activeLevel === 3 && !levelComplete && gravityFeedbackTimer > 0) {
       objectiveGuidance.textContent = gravityFeedback;
     }
+    if (activeLevel === 4 && !levelComplete && gravityFeedbackTimer > 0) {
+      objectiveGuidance.textContent = gravityFeedback;
+    }
     if (activeLevel === 3 && !levelComplete && pureElixirSpawned && !pureElixirCollected && !gateUnlocked) {
       objectiveGuidance.textContent = collectedCount === droplets.length
         ? 'PURE ELIXIR RELEASED · TOUCH IT TO OPEN THE EXIT'
@@ -252,9 +257,10 @@
       ? 'A QUIET PLACE, FAR BELOW'
       : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS'
         : activeLevel === 3 ? 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS'
-          : 'SAFE ZONES COOL · BLOCK HAZARDS';
-    hintInteractKey.hidden = activeLevel !== 3;
-    hintInteractCopy.hidden = activeLevel !== 3;
+          : 'GRAVITY SWITCHES CHANGE DIRECTION · SAFE ZONES COOL';
+    hintInteractKey.hidden = activeLevel !== 3 && activeLevel !== 4;
+    hintInteractCopy.hidden = activeLevel !== 3 && activeLevel !== 4;
+    if (activeLevel === 4) hintInteractCopy.textContent = 'NEAR SWITCH';
     completionItemLabels.forEach((label, index) => {
       const itemName = activeLevel === 1 || activeLevel === 4 ? 'Amber' : activeLevel === 2 ? 'Resin' : 'Condensate';
       label.textContent = `${itemName} drop ${String(index + 1).padStart(2, '0')}`;
@@ -650,6 +656,7 @@
     vaporFeedbackTimer = 0;
     nearbyCondenser = null;
     nearbyControlValve = null;
+    nearbyGravitySwitch = null;
     resinHits = 0;
     for (const droplet of droplets) droplet.collected = false;
     for (const mote of vaporCollectibles) mote.collected = false;
@@ -706,6 +713,7 @@
     level3TitleScreen.hidden = true;
     level4TitleScreen.hidden = true;
     for (const platform of movingPlatforms) platform.elapsed = 0;
+    for (const gravitySwitch of gravitySwitches) gravitySwitch.effect = 0;
     syncMovingPlatforms();
     refreshCollisionWalls();
     updateCompletionActions();
@@ -769,6 +777,10 @@
       collider: { x: 0, y: 0, width: 0, height: 0 }
     }));
     movingPlatformColliders = movingPlatforms.map((platform) => platform.collider);
+    gravitySwitches = (levelData.gravitySwitches || []).map((gravitySwitch) => ({
+      ...gravitySwitch,
+      effect: 0
+    }));
     resinHazards.splice(0, resinHazards.length, ...levelData.hazards.map((hazard) => ({
       ...hazard,
       initialX: hazard.x,
@@ -1191,6 +1203,12 @@
         { x: .59, y: .50, width: .12, height: .09, strength: 460, gravityIndex: 3 },
         { x: .77, y: .50, width: .11, height: .08, strength: 420, gravityIndex: 0 }
       ],
+      gravitySwitches: [
+        { x: .22, y: .68, gravityIndex: 1, phase: .4 },
+        { x: .56, y: .23, gravityIndex: 2, phase: 1.8 },
+        { x: .68, y: .70, gravityIndex: 3, phase: 3.2 },
+        { x: .78, y: .78, gravityIndex: 0, phase: 4.7 }
+      ],
       droplets: [
         { x: .20, y: .51, phase: .3 },
         { x: .40, y: .31, phase: 1.7 },
@@ -1253,6 +1271,7 @@
   }));
   let movingPlatforms = [];
   let movingPlatformColliders = [];
+  let gravitySwitches = [];
   const resinHazards = activeLevelData.hazards.map((hazard) => ({
     ...hazard,
     initialX: hazard.x,
@@ -1285,6 +1304,7 @@
   let gravityFeedbackTimer = 0;
   let nearbyCondenser = null;
   let nearbyControlValve = null;
+  let nearbyGravitySwitch = null;
   const condenserPressureIncrease = 50;
   const controlValvePressureRelease = 35;
   const maxHealth = 3;
@@ -1757,6 +1777,7 @@
     drawSafeZones(time);
     drawStoneWalls();
     drawMovingPlatforms(time);
+    drawGravitySwitches(time);
     drawControlValves(time);
     drawCondenserMachines(time);
     drawVaporParticles(time);
@@ -1904,6 +1925,22 @@
     return nearest;
   }
 
+  function getNearbyGravitySwitch() {
+    if (activeLevel !== 4) return null;
+    const interactionRadius = Math.min(width, height) * .09;
+    let nearest = null;
+    gravitySwitches.forEach((gravitySwitch, index) => {
+      const distance = Math.hypot(
+        player.x - gravitySwitch.x * width,
+        player.y - gravitySwitch.y * height
+      );
+      if (distance <= interactionRadius && (!nearest || distance < nearest.distance)) {
+        nearest = { gravitySwitch, index, distance };
+      }
+    });
+    return nearest;
+  }
+
   function getNearbyMechanism() {
     const candidates = [];
     if (nearbyCondenser && !activatedCondenserIndices.has(nearbyCondenser.index)) {
@@ -1924,6 +1961,30 @@
   }
 
   function interactWithNearbyMechanism() {
+    if (activeLevel === 4) {
+      nearbyGravitySwitch = getNearbyGravitySwitch();
+      if (!nearbyGravitySwitch) {
+        gravityFeedback = 'MOVE CLOSE TO A GRAVITY SWITCH';
+        gravityFeedbackTimer = 2.4;
+        updateObjectiveHud();
+        return;
+      }
+      const { gravitySwitch, index } = nearbyGravitySwitch;
+      gravitySwitch.effect = .9;
+      if (gravityIndex === gravitySwitch.gravityIndex) {
+        gravityFeedback = `SWITCH ${String(index + 1).padStart(2, '0')} · GRAVITY ALREADY ${gravityDirections[gravityIndex].label}`;
+      } else {
+        gravityIndex = gravitySwitch.gravityIndex;
+        gravityShiftFlash = .65;
+        gravityFeedback = `GRAVITY SHIFTED · ${gravityDirections[gravityIndex].label}`;
+      }
+      resolvePlayerOverlaps();
+      updateGravityHud();
+      gravityFeedbackTimer = 2.4;
+      updateObjectiveHud();
+      playCollectSoundPlaceholder();
+      return;
+    }
     if (activeLevel !== 3) return;
     nearbyCondenser = getNearbyCondenser();
     nearbyControlValve = getNearbyControlValve();
@@ -2170,6 +2231,77 @@
           context.fillText(gravityDirections[field.gravityIndex].label, x + fieldWidth / 2, y + fieldHeight / 2);
         }
       }
+      context.restore();
+    }
+  }
+
+  function drawGravitySwitches(time) {
+    if (activeLevel !== 4) return;
+    for (const [index, gravitySwitch] of gravitySwitches.entries()) {
+      const x = gravitySwitch.x * width;
+      const y = gravitySwitch.y * height;
+      const radius = Math.max(9, Math.min(width, height) * .016);
+      const effect = gravitySwitch.effect;
+      const nearby = nearbyGravitySwitch && nearbyGravitySwitch.index === index;
+      const pulse = .5 + .5 * Math.sin(time * 2.6 + gravitySwitch.phase);
+      const glow = context.createRadialGradient(x, y, 1, x, y, radius * 3);
+      glow.addColorStop(0, `rgba(255, 190, 104, ${nearby ? .34 + pulse * .16 : .18 + pulse * .1})`);
+      glow.addColorStop(1, 'rgba(255, 151, 66, 0)');
+      context.fillStyle = glow;
+      context.fillRect(x - radius * 3, y - radius * 3, radius * 6, radius * 6);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(time * .35 + effect * Math.PI * 2);
+      context.shadowColor = 'rgba(255, 174, 85, .72)';
+      context.shadowBlur = 5 + pulse * 5 + effect * 7;
+      context.fillStyle = '#49301e';
+      context.beginPath();
+      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = nearby || effect > 0 ? '#ffe1a3' : '#dfa65f';
+      context.lineWidth = 1.6;
+      context.beginPath();
+      context.arc(0, 0, radius * .78, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([2, 3]);
+      context.lineDashOffset = -time * 7;
+      context.strokeStyle = 'rgba(255, 210, 145, .72)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = '#fff0c7';
+      context.font = 'bold 12px sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(['↓', '←', '↑', '→'][gravitySwitch.gravityIndex], 0, 0);
+      if (effect > 0) {
+        context.globalAlpha = effect;
+        context.strokeStyle = '#fff0c7';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(0, 0, radius * (1.4 + (1 - effect) * 1.4), 0, Math.PI * 2);
+        context.stroke();
+      }
+      context.restore();
+
+      const label = nearby
+        ? `E · ${gravityDirections[gravitySwitch.gravityIndex].label}`
+        : `SWITCH ${String(index + 1).padStart(2, '0')}`;
+      context.save();
+      context.font = '7px "DM Mono", monospace';
+      const labelWidth = context.measureText(label).width + 10;
+      context.fillStyle = 'rgba(25, 16, 11, .88)';
+      context.fillRect(x - labelWidth / 2, y - radius - 16, labelWidth, 12);
+      context.strokeStyle = nearby ? 'rgba(255, 218, 157, .76)' : 'rgba(216, 159, 93, .4)';
+      context.lineWidth = 1;
+      context.strokeRect(x - labelWidth / 2 + .5, y - radius - 15.5, labelWidth - 1, 11);
+      context.fillStyle = nearby ? '#fff0c7' : '#e5b57c';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(label, x, y - radius - 10);
       context.restore();
     }
   }
@@ -3529,6 +3661,9 @@
     for (let index = 0; index < controlValveEffects.length; index += 1) {
       controlValveEffects[index] = Math.max(0, (controlValveEffects[index] || 0) - delta);
     }
+    for (const gravitySwitch of gravitySwitches) {
+      gravitySwitch.effect = Math.max(0, gravitySwitch.effect - delta);
+    }
     for (let index = 0; index < condenserActivationEffects.length; index += 1) {
       condenserActivationEffects[index] = Math.max(0, (condenserActivationEffects[index] || 0) - delta);
       condenserErrorEffects[index] = Math.max(0, (condenserErrorEffects[index] || 0) - delta);
@@ -3630,10 +3765,16 @@
     const distanceMoved = Math.hypot(player.x - previousX, player.y - previousY);
     const previousNearbyCondenser = nearbyCondenser ? nearbyCondenser.index : -1;
     const previousNearbyValve = nearbyControlValve ? nearbyControlValve.index : -1;
+    const previousNearbyGravitySwitch = nearbyGravitySwitch ? nearbyGravitySwitch.index : -1;
     nearbyCondenser = getNearbyCondenser();
     nearbyControlValve = getNearbyControlValve();
+    nearbyGravitySwitch = getNearbyGravitySwitch();
     if ((nearbyCondenser ? nearbyCondenser.index : -1) !== previousNearbyCondenser ||
-      (nearbyControlValve ? nearbyControlValve.index : -1) !== previousNearbyValve) updateObjectiveHud();
+      (nearbyControlValve ? nearbyControlValve.index : -1) !== previousNearbyValve ||
+      (nearbyGravitySwitch ? nearbyGravitySwitch.index : -1) !== previousNearbyGravitySwitch) {
+      updateObjectiveHud();
+      updateGravityHud();
+    }
     if (delta > 0) {
       const intentionalMovement = (inputX !== 0 || inputY !== 0) && distanceMoved > delta * 8;
       const heatZone = getHeatZoneAtPlayer();
@@ -3704,7 +3845,7 @@
     }
     if (!gameOver && !levelComplete && started && movementKeys.includes(key) && !keys.has(key)) {
       keys.add(key);
-      if (activeLevel !== 2) {
+      if (activeLevel !== 2 && activeLevel !== 4) {
         movementActions += 1;
         if (movementActions === 5) {
           movementActions = 0;
