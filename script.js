@@ -610,6 +610,8 @@
     movementActions = 0;
     gravityCycleElapsed = 0;
     gravityShiftFlash = 0;
+    environmentRotation = 0;
+    targetEnvironmentRotation = 0;
     displayedGravityTimer = '';
     collectedCount = 0;
     vaporCollectedCount = 0;
@@ -1284,6 +1286,8 @@
   let gravityIndex = 0;
   let gravityCycleElapsed = 0;
   let gravityShiftFlash = 0;
+  let environmentRotation = 0;
+  let targetEnvironmentRotation = 0;
   let displayedGravityTimer = '';
   let movementActions = 0;
   let invulnerability = 0;
@@ -1314,6 +1318,25 @@
       return value / 4294967296;
     };
   };
+
+  function updateEnvironmentRotation(delta) {
+    if (activeLevel !== 4) {
+      environmentRotation = 0;
+      targetEnvironmentRotation = 0;
+      return;
+    }
+    const gravityField = getGravityFieldAtPlayer();
+    const effectiveGravityIndex = gravityField && gravityField.gravityIndex !== undefined
+      ? gravityField.gravityIndex
+      : gravityIndex;
+    targetEnvironmentRotation = [0, -.075, .15, .075][effectiveGravityIndex];
+    const difference = Math.atan2(
+      Math.sin(targetEnvironmentRotation - environmentRotation),
+      Math.cos(targetEnvironmentRotation - environmentRotation)
+    );
+    environmentRotation += difference * (1 - Math.exp(-5.4 * delta));
+    if (Math.abs(difference) < .001) environmentRotation = targetEnvironmentRotation;
+  }
 
   function syncMovingPlatforms() {
     for (const platform of movingPlatforms) {
@@ -1668,13 +1691,29 @@
       const shake = screenShake * 8;
       context.translate(Math.sin(time * 73) * shake, Math.cos(time * 61) * shake);
     }
+    context.save();
+    if (activeLevel === 4) {
+      context.translate(width / 2, height / 2);
+      context.rotate(environmentRotation);
+      context.translate(-width / 2, -height / 2);
+    }
     const palette = activeLevelData.palette;
     const background = context.createLinearGradient(0, 0, 0, height);
     background.addColorStop(0, palette.top);
     background.addColorStop(.42, palette.middle);
     background.addColorStop(1, palette.bottom);
     context.fillStyle = background;
-    context.fillRect(-10, -10, width + 20, height + 20);
+    if (activeLevel === 4) {
+      const backgroundExtent = Math.hypot(width, height) * 2 + 32;
+      context.fillRect(
+        width / 2 - backgroundExtent / 2,
+        height / 2 - backgroundExtent / 2,
+        backgroundExtent,
+        backgroundExtent
+      );
+    } else {
+      context.fillRect(-10, -10, width + 20, height + 20);
+    }
 
     const distantGlow = context.createRadialGradient(width * .51, height * .54, 8, width * .51, height * .54, width * .69);
     distantGlow.addColorStop(0, palette.glow);
@@ -1711,6 +1750,7 @@
     drawHeatEffects(time);
     drawPlayer(time);
     drawGravityShiftCue();
+    context.restore();
     if (damageFlash > 0) {
       context.fillStyle = `rgba(255, 81, 57, ${Math.min(.3, damageFlash * .58)})`;
       context.fillRect(-10, -10, width + 20, height + 20);
@@ -2932,6 +2972,11 @@
     const bob = started ? Math.sin(time * 5) * 1.6 : Math.sin(time * 2.2) * 1;
     const x = player.x;
     const y = player.y + bob;
+    if (activeLevel === 4) {
+      context.translate(x, y);
+      context.rotate(-environmentRotation);
+      context.translate(-x, -y);
+    }
 
     const pool = context.createRadialGradient(x, y + 7, 1, x, y + 7, 97);
     pool.addColorStop(0, 'rgba(247, 158, 70, .29)');
@@ -3453,6 +3498,14 @@
       inputX *= Math.SQRT1_2;
       inputY *= Math.SQRT1_2;
     }
+    if (activeLevel === 4) {
+      const screenInputX = inputX;
+      const screenInputY = inputY;
+      const cosine = Math.cos(environmentRotation);
+      const sine = Math.sin(environmentRotation);
+      inputX = cosine * screenInputX + sine * screenInputY;
+      inputY = -sine * screenInputX + cosine * screenInputY;
+    }
 
     const vaporStreamContact = getVaporStreamAtPlayer();
     const nextVaporStreamIndex = vaporStreamContact ? vaporStreamContact.index : -1;
@@ -3497,6 +3550,7 @@
     const previousY = player.y;
     movePlayerAxis('x', delta);
     movePlayerAxis('y', delta);
+    updateEnvironmentRotation(delta);
     if (activeLevel === 4) updateGravityHud();
     const distanceMoved = Math.hypot(player.x - previousX, player.y - previousY);
     const previousNearbyCondenser = nearbyCondenser ? nearbyCondenser.index : -1;
