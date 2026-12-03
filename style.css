@@ -778,7 +778,7 @@ button { font: inherit; }
   pointer-events: none;
 }
 
-.level2-title-screen[hidden], .level3-title-screen[hidden] { display: none; }
+.level2-title-screen[hidden], .level3-title-screen[hidden], .level4-title-screen[hidden] { display: none; }
 
 .level2-title-screen {
   background:
@@ -836,6 +836,53 @@ button { font: inherit; }
 
 .level3-actions { display: grid; justify-items: center; gap: 10px; }
 .level3-actions .begin-button { border-color: rgba(122, 224, 235, .55); }
+
+.level4-title-screen {
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 68% 48%, rgba(119, 68, 34, .58), rgba(27, 18, 15, .9) 68%),
+    #17100e;
+}
+
+.level4-title-screen .intro-kicker { color: #e6b16e; }
+.level4-title-screen .intro-kicker span {
+  background: #e6a652;
+  box-shadow: 0 0 12px rgba(255, 171, 75, .9);
+}
+.level4-title-screen .intro-card h2 em { color: #efb15f; }
+
+.level4-briefing {
+  display: grid;
+  gap: 7px;
+  max-width: 290px;
+  margin: 0 auto 22px;
+  text-align: left;
+}
+
+.level4-briefing div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-left: 1px solid rgba(232, 163, 79, .55);
+  background: rgba(43, 26, 17, .62);
+  font-family: var(--mono);
+}
+
+.level4-briefing span {
+  color: #c28f5b;
+  font-size: 7px;
+  letter-spacing: .12em;
+}
+
+.level4-briefing strong {
+  color: #f0c58f;
+  font-size: 8px;
+  font-weight: 400;
+}
+
+.level4-actions { display: grid; justify-items: center; gap: 10px; }
+.level4-actions .begin-button { border-color: rgba(235, 174, 98, .58); }
 
 .completion-status {
   width: fit-content;

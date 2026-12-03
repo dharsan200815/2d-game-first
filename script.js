@@ -82,6 +82,9 @@
   const level3TitleScreen = document.getElementById('level3-title-screen');
   const level3StartButton = document.getElementById('level3-start-button');
   const level3BackButton = document.getElementById('level3-back-button');
+  const level4TitleScreen = document.getElementById('level4-title-screen');
+  const level4StartButton = document.getElementById('level4-start-button');
+  const level4BackButton = document.getElementById('level4-back-button');
   const hintAtmosphere = document.getElementById('hint-atmosphere');
   const hintInteractKey = document.getElementById('hint-interact-key');
   const hintInteractCopy = document.getElementById('hint-interact-copy');
@@ -89,6 +92,12 @@
 
   if (!context) {
     throw new Error('Amber Alembic requires a browser with Canvas 2D support.');
+  }
+
+  function returnToLevel3Results() {
+    level4TitleScreen.hidden = true;
+    completionScreen.hidden = false;
+    completionProgressButton.focus();
   }
 
   function getCondenserSequence() {
@@ -125,7 +134,7 @@
     const timedGravity = activeLevel === 2;
     gravityStatus.classList.toggle('is-timed', timedGravity);
     gravityTimer.hidden = !timedGravity;
-    gravityControlNote.hidden = activeLevel !== 3;
+    gravityControlNote.hidden = activeLevel !== 3 && activeLevel !== 4;
     const timerText = timedGravity
       ? `NEXT SHIFT IN ${Math.max(1, Math.ceil(gravityShiftInterval - gravityCycleElapsed))}S`
       : '';
@@ -171,7 +180,7 @@
 
   function updateObjectiveHud() {
     objectiveHeading.textContent = `LEVEL ${activeLevel} OBJECTIVE`;
-    const hazardName = activeLevel === 3 ? 'VAPOR' : 'RESIN';
+    const hazardName = activeLevel === 3 ? 'VAPOR' : activeLevel === 4 ? 'CINDER' : 'RESIN';
     const hazardGuidance = resinHits === 0
       ? `AVOID ${hazardName} · REST TO COOL`
       : `${hazardName} HITS · ${resinHits} · REST TO COOL`;
@@ -207,7 +216,7 @@
         ? 'PURE ELIXIR RELEASED · TOUCH IT TO OPEN THE EXIT'
         : 'PURE ELIXIR RELEASED · COLLECT IT AND REMAINING DROPS';
     } else {
-      const collectibleName = activeLevel === 1 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
+      const collectibleName = activeLevel === 1 || activeLevel === 4 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
       objectiveValue.textContent = `COLLECT ${collectibleName} DROPS · ${collectedCount}/${droplets.length}`;
       objectiveGuidance.textContent = hazardGuidance;
     }
@@ -229,18 +238,20 @@
 
   function updateLevelHud() {
     levelLocation.textContent = activeLevelData.location;
-    const collectibleName = activeLevel === 1 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
+    const collectibleName = activeLevel === 1 || activeLevel === 4 ? 'AMBER' : activeLevel === 2 ? 'RESIN' : 'CONDENSATE';
     collectibleLabel.textContent = `${collectibleName} DROPS`;
     collectibleCountLabel.setAttribute('aria-label', `${collectibleName.charAt(0)}${collectibleName.slice(1).toLowerCase()} droplets collected`);
     updateVaporHud();
     updatePureElixirHud();
     hintAtmosphere.textContent = activeLevel === 1
       ? 'A QUIET PLACE, FAR BELOW'
-      : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS' : 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS';
+      : activeLevel === 2 ? 'CYAN ROUTES AVOID HEAT POOLS'
+        : activeLevel === 3 ? 'GRAVITY SHIFTS EVERY 5 MOVES · FOLLOW FIELD ARROWS'
+          : 'GRAVITY SHIFTS EVERY 5 MOVES · RIDE THE PLATFORMS';
     hintInteractKey.hidden = activeLevel !== 3;
     hintInteractCopy.hidden = activeLevel !== 3;
     completionItemLabels.forEach((label, index) => {
-      const itemName = activeLevel === 1 ? 'Amber' : activeLevel === 2 ? 'Resin' : 'Condensate';
+      const itemName = activeLevel === 1 || activeLevel === 4 ? 'Amber' : activeLevel === 2 ? 'Resin' : 'Condensate';
       label.textContent = `${itemName} drop ${String(index + 1).padStart(2, '0')}`;
     });
     completionFourthDrop.hidden = droplets.length < 4;
@@ -293,17 +304,23 @@
     const levelOneComplete = activeLevel === 1;
     const levelTwoComplete = activeLevel === 2;
     const levelThreeComplete = activeLevel === 3;
-    const progressionUnlocked = levelOneComplete ? level2Unlocked : levelTwoComplete ? level3Unlocked : false;
-    completionProgressButton.disabled = levelThreeComplete;
-    completionProgressButton.classList.toggle('is-unlocked', progressionUnlocked || levelThreeComplete);
-    completionProgressButton.setAttribute('aria-pressed', String(progressionUnlocked || levelThreeComplete));
-    completionActions.classList.toggle('is-single', levelThreeComplete);
+    const levelFourComplete = activeLevel === 4;
+    const progressionUnlocked = levelOneComplete ? level2Unlocked
+      : levelTwoComplete ? level3Unlocked
+        : levelThreeComplete ? level4Unlocked : false;
+    completionProgressButton.disabled = levelFourComplete;
+    completionProgressButton.classList.toggle('is-unlocked', progressionUnlocked || levelFourComplete);
+    completionProgressButton.setAttribute('aria-pressed', String(progressionUnlocked || levelFourComplete));
+    completionActions.classList.toggle('is-single', levelFourComplete);
     completionProgressLabel.textContent = levelOneComplete
       ? (level2Unlocked ? 'ENTER RESIN LABYRINTH' : 'UNLOCK LEVEL 2')
-      : levelTwoComplete ? 'CONTINUE TO LEVEL 3' : levelThreeComplete ? 'EXPEDITION COMPLETE' : 'CONTINUE';
+      : levelTwoComplete ? 'CONTINUE TO LEVEL 3'
+        : levelThreeComplete ? 'CONTINUE TO LEVEL 4'
+          : levelFourComplete ? 'EXPEDITION COMPLETE' : 'CONTINUE';
     completionRestartLabel.textContent = levelOneComplete
       ? 'REPLAY LEVEL 1'
-      : levelTwoComplete ? 'REPLAY RESIN LABYRINTH' : 'REPLAY VAPOR CONDENSATION';
+      : levelTwoComplete ? 'REPLAY RESIN LABYRINTH'
+        : levelThreeComplete ? 'REPLAY VAPOR CONDENSATION' : 'REPLAY THE SHIFTING CAVERN';
     gameOverRestartLabel.textContent = `RESTART LEVEL ${activeLevel}`;
     level2Message.textContent = levelOneComplete
       ? (level2Unlocked
@@ -312,8 +329,10 @@
       : levelTwoComplete
         ? 'LEVEL 2 CLEARED · LEVEL 3 UNLOCKED'
         : levelThreeComplete
-          ? 'VAPOR CONDENSATION CLEARED · YOUR FIELD JOURNAL IS COMPLETE.'
-          : 'THE RESIN LABYRINTH IS CLEARED · REPLAY IT OR RETURN TO LEVEL 1.';
+          ? 'VAPOR CONDENSATION CLEARED · LEVEL 4 UNLOCKED.'
+          : levelFourComplete
+            ? 'THE SHIFTING CAVERN IS CLEARED · YOUR FIELD JOURNAL IS COMPLETE.'
+            : 'THE RESIN LABYRINTH IS CLEARED · REPLAY IT OR RETURN TO LEVEL 1.';
   }
 
   function showLevel2Title() {
@@ -332,6 +351,7 @@
       return;
     }
     if (activeLevel === 2) showLevel3Title();
+    if (activeLevel === 3) showLevel4Title();
   }
 
   function showLevel3Title() {
@@ -339,6 +359,13 @@
     completionScreen.hidden = true;
     level3TitleScreen.hidden = false;
     level3StartButton.focus();
+  }
+
+  function showLevel4Title() {
+    if (!levelComplete || activeLevel !== 3 || !level4Unlocked) return;
+    completionScreen.hidden = true;
+    level4TitleScreen.hidden = false;
+    level4StartButton.focus();
   }
 
   function returnToLevel2Results() {
@@ -365,6 +392,11 @@
     loadLevel(3);
   }
 
+  function beginLevel4() {
+    if (!level4Unlocked) return;
+    loadLevel(4);
+  }
+
   function returnToLevel1Results() {
     level2TitleScreen.hidden = true;
     completionScreen.hidden = false;
@@ -372,7 +404,8 @@
   }
 
   function refreshCollisionWalls() {
-    const levelWalls = activeLevel === 3 ? walls.concat(condenserColliders) : walls;
+    const levelWalls = activeLevel === 3 ? walls.concat(condenserColliders)
+      : activeLevel === 4 ? walls.concat(movingPlatformColliders) : walls;
     const baseWalls = gateUnlocked ? levelWalls : levelWalls.concat(gate);
     collisionWalls = baseWalls.concat(
       activeLevel === 2
@@ -510,6 +543,7 @@
     levelComplete = true;
     keys.clear();
     if (activeLevel === 2) level3Unlocked = true;
+    if (activeLevel === 3) level4Unlocked = true;
     const dropletScore = collectedCount * 1000;
     const vitalityScore = health * 250;
     const resinScore = Math.max(0, 500 - resinHits * 100);
@@ -523,15 +557,18 @@
     completionLevelName.textContent = `Level ${activeLevel}`;
     completionKicker.textContent = activeLevel === 1
       ? 'THE HOLLOW RELEASES ITS LIGHT'
-      : activeLevel === 2 ? 'THE RESIN MAZE IS CONQUERED' : 'THE VAPOR CHAMBER IS AT PEACE';
+      : activeLevel === 2 ? 'THE RESIN MAZE IS CONQUERED'
+        : activeLevel === 3 ? 'THE VAPOR CHAMBER IS AT PEACE' : 'THE SHIFTING CAVERN YIELDS ITS LIGHT';
     completionCopy.textContent = activeLevel === 1
       ? 'Every amber droplet is secured. You found the exit flask and kept the brew from boiling over.'
       : activeLevel === 2
         ? 'Every resin droplet is secured. You crossed the labyrinth, opened the amber gate, and reached the exit flask.'
-        : 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.';
+        : activeLevel === 3
+          ? 'Every vapor mote and condensate drop is secured, the pure elixir is recovered, all three condenser stations are online in sequence, and the amber gate is open.'
+          : 'Every amber drop is secured. You crossed the moving platforms, endured the shifting gravity, opened the gate, and reached the exit flask.';
     completionStatus.textContent = `LEVEL ${activeLevel} STATUS · COMPLETE`;
-    scoreHazardsLabel.textContent = activeLevel === 3 ? 'VAPOR AVOIDANCE' : 'RESIN AVOIDANCE';
-    completionHitsLabel.textContent = activeLevel === 3 ? 'VAPOR HITS' : 'RESIN HITS';
+    scoreHazardsLabel.textContent = activeLevel === 3 ? 'VAPOR AVOIDANCE' : activeLevel === 4 ? 'CINDER AVOIDANCE' : 'RESIN AVOIDANCE';
+    completionHitsLabel.textContent = activeLevel === 3 ? 'VAPOR HITS' : activeLevel === 4 ? 'CINDER HITS' : 'RESIN HITS';
     completionFourthDrop.hidden = droplets.length < 4;
     completionCoolantRow.hidden = activeLevel !== 2 || coolantDrops.length === 0;
     completionCoolantLabel.textContent = `Coolant ${coolantCollectedCount}/${coolantDrops.length}`;
@@ -642,6 +679,10 @@
     completionScreen.hidden = true;
     level2TitleScreen.hidden = true;
     level3TitleScreen.hidden = true;
+    level4TitleScreen.hidden = true;
+    for (const platform of movingPlatforms) platform.elapsed = 0;
+    syncMovingPlatforms();
+    refreshCollisionWalls();
     updateCompletionActions();
   }
 
@@ -654,6 +695,10 @@
     }
     if (levelNumber === 3 && !level3Unlocked) {
       level2Message.textContent = 'Complete the Resin Labyrinth to unlock Vapor Condensation.';
+      return;
+    }
+    if (levelNumber === 4 && !level4Unlocked) {
+      level2Message.textContent = 'Complete Vapor Condensation to unlock The Shifting Cavern.';
       return;
     }
 
@@ -685,6 +730,20 @@
       radiusX: 0,
       radiusY: 0
     }));
+    movingPlatforms = (levelData.movingPlatforms || []).map((platform) => ({
+      ...platform,
+      baseX: platform.x,
+      baseY: platform.y,
+      elapsed: 0,
+      screenX: 0,
+      screenY: 0,
+      screenWidth: 0,
+      screenHeight: 0,
+      deltaX: 0,
+      deltaY: 0,
+      collider: { x: 0, y: 0, width: 0, height: 0 }
+    }));
+    movingPlatformColliders = movingPlatforms.map((platform) => platform.collider);
     resinHazards.splice(0, resinHazards.length, ...levelData.hazards.map((hazard) => ({
       ...hazard,
       initialX: hazard.x,
@@ -704,6 +763,7 @@
     startScreen.classList.add('is-hidden');
     level2TitleScreen.hidden = true;
     level3TitleScreen.hidden = true;
+    level4TitleScreen.hidden = true;
   }
 
   function drawResinHazards(time) {
@@ -1069,6 +1129,60 @@
         [[.64, .44], [.64, .60], [.79, .60], [.77, .64]],
         [[.79, .69], [.79, .80], [.88, .80], [.95, .80], [.95, .48], [.955, .38]]
       ]
+    },
+    4: {
+      name: 'The Shifting Cavern',
+      location: 'SHIFTING CAVERN',
+      palette: {
+        top: '#261710',
+        middle: '#51301b',
+        bottom: '#1b100d',
+        glow: 'rgba(227, 128, 48, .36)',
+        glowMid: 'rgba(150, 73, 31, .22)'
+      },
+      start: { x: .15, y: .73 },
+      gate: { x: .90, y: .28, width: .08, height: .20 },
+      exit: { x: .955, y: .38 },
+      walls: [
+        [.12, .60, .17, .035],
+        [.26, .41, .035, .19],
+        [.34, .40, .17, .035],
+        [.49, .28, .035, .16],
+        [.55, .47, .20, .035],
+        [.73, .47, .035, .20],
+        [.31, .72, .18, .035],
+        [.45, .72, .035, .13],
+        [.82, .68, .08, .035],
+        [.90, .48, .035, .22]
+      ],
+      movingPlatforms: [
+        { x: .22, y: .52, width: .13, height: .025, axis: 'x', range: .09, speed: .62, phase: .2 },
+        { x: .59, y: .62, width: .12, height: .025, axis: 'y', range: .12, speed: .54, phase: 1.7 },
+        { x: .80, y: .35, width: .11, height: .025, axis: 'x', range: .055, speed: .72, phase: 2.8 }
+      ],
+      droplets: [
+        { x: .20, y: .51, phase: .3 },
+        { x: .40, y: .31, phase: 1.7 },
+        { x: .66, y: .41, phase: 3.2 },
+        { x: .83, y: .72, phase: 4.9 }
+      ],
+      heatZones: [
+        { x: .34, y: .61, width: .13, height: .08, heatRate: 16, phase: .7 },
+        { x: .57, y: .31, width: .12, height: .10, heatRate: 20, phase: 2.4 },
+        { x: .77, y: .60, width: .12, height: .08, heatRate: 18, phase: 4.1 }
+      ],
+      hazards: [
+        { x: .40, y: .63, phase: .6, patrolMin: .34, patrolMax: .48, patrolSpeed: .065, patrolDirection: 1 },
+        { x: .65, y: .55, phase: 2.1, patrolMin: .59, patrolMax: .71, patrolSpeed: .07, patrolDirection: -1 },
+        { x: .79, y: .75, phase: 4.3, patrolMin: .76, patrolMax: .85, patrolSpeed: .055, patrolDirection: 1 }
+      ],
+      routes: [
+        [[.15, .73], [.15, .64], [.22, .64], [.22, .52], [.20, .51]],
+        [[.20, .51], [.40, .51], [.40, .40], [.40, .31]],
+        [[.40, .31], [.52, .31], [.59, .31], [.66, .41]],
+        [[.66, .41], [.79, .41], [.80, .35]],
+        [[.66, .41], [.66, .62], [.83, .72], [.87, .72], [.87, .42], [.955, .38]]
+      ]
     }
   };
   let activeLevel = 1;
@@ -1096,6 +1210,8 @@
     radiusX: 0,
     radiusY: 0
   }));
+  let movingPlatforms = [];
+  let movingPlatformColliders = [];
   const resinHazards = activeLevelData.hazards.map((hazard) => ({
     ...hazard,
     initialX: hazard.x,
@@ -1161,6 +1277,7 @@
   let levelComplete = false;
   let level2Unlocked = false;
   let level3Unlocked = false;
+  let level4Unlocked = false;
   let resinHits = 0;
   let gateUnlocked = false;
   let gateFeedbackTimer = 0;
@@ -1181,6 +1298,62 @@
       return value / 4294967296;
     };
   };
+
+  function syncMovingPlatforms() {
+    for (const platform of movingPlatforms) {
+      const previousX = platform.screenX;
+      const previousY = platform.screenY;
+      const offset = Math.sin(platform.elapsed * platform.speed + platform.phase) * platform.range;
+      platform.x = platform.baseX + (platform.axis === 'x' ? offset : 0);
+      platform.y = platform.baseY + (platform.axis === 'y' ? offset : 0);
+      platform.screenX = platform.x * width;
+      platform.screenY = platform.y * height;
+      platform.screenWidth = platform.width * width;
+      platform.screenHeight = platform.height * height;
+      platform.deltaX = previousX ? platform.screenX - previousX : 0;
+      platform.deltaY = previousY ? platform.screenY - previousY : 0;
+      platform.collider.x = platform.screenX;
+      platform.collider.y = platform.screenY;
+      platform.collider.width = platform.screenWidth;
+      platform.collider.height = platform.screenHeight;
+    }
+  }
+
+  function isPlayerSupportedBy(platform) {
+    const collider = platform.collider;
+    const horizontalOverlap = player.x + playerHalfWidth > collider.x &&
+      player.x - playerHalfWidth < collider.x + collider.width;
+    const verticalOverlap = player.y + playerHalfHeight > collider.y &&
+      player.y - playerHalfHeight < collider.y + collider.height;
+    if (gravityIndex === 0) {
+      return horizontalOverlap && Math.abs(player.y + playerHalfHeight - collider.y) <= 5;
+    }
+    if (gravityIndex === 1) {
+      return verticalOverlap && Math.abs(player.x - playerHalfWidth - collider.x - collider.width) <= 5;
+    }
+    if (gravityIndex === 2) {
+      return horizontalOverlap && Math.abs(player.y - playerHalfHeight - collider.y - collider.height) <= 5;
+    }
+    return verticalOverlap && Math.abs(player.x + playerHalfWidth - collider.x) <= 5;
+  }
+
+  function updateMovingPlatforms(delta) {
+    if (activeLevel !== 4 || movingPlatforms.length === 0) return;
+    const supportedPlatforms = movingPlatforms.filter(isPlayerSupportedBy);
+    for (const platform of movingPlatforms) platform.elapsed += delta;
+    syncMovingPlatforms();
+    for (const platform of supportedPlatforms) {
+      player.x += platform.deltaX;
+      player.y += platform.deltaY;
+    }
+    if (supportedPlatforms.length) {
+      player.x = clamp(player.x, playerHalfWidth + 1, width - playerHalfWidth - 1);
+      player.y = clamp(player.y, height * .25 + playerHalfHeight, height - playerHalfHeight - 33);
+      refreshCollisionWalls();
+      resolvePlayerOverlaps();
+    }
+    refreshCollisionWalls();
+  }
 
   function resize() {
     const bounds = canvas.getBoundingClientRect();
@@ -1227,6 +1400,7 @@
       drip.radiusX = Math.max(8, width * .012);
       drip.radiusY = Math.max(10, height * .018);
     }
+    syncMovingPlatforms();
     exitFlask.x = activeLevelData.exit.x;
     exitFlask.y = activeLevelData.exit.y;
     exitFlask.screenX = exitFlask.x * width;
@@ -1504,6 +1678,7 @@
     drawVaporStreams(time);
     drawHeatZones(time);
     drawStoneWalls();
+    drawMovingPlatforms(time);
     drawControlValves(time);
     drawCondenserMachines(time);
     drawVaporParticles(time);
@@ -1583,8 +1758,8 @@
   }
 
   function getHeatZoneAtPlayer() {
-    if (activeLevel !== 2) return null;
-    return activeLevelData.heatZones.find((zone) => {
+    if (activeLevel !== 2 && activeLevel !== 4) return null;
+    return (activeLevelData.heatZones || []).find((zone) => {
       const left = zone.x * width;
       const top = zone.y * height;
       return player.x >= left &&
@@ -1769,8 +1944,8 @@
   }
 
   function drawHeatZones(time) {
-    if (activeLevel !== 2) return;
-    for (const zone of activeLevelData.heatZones) {
+    if (activeLevel !== 2 && activeLevel !== 4) return;
+    for (const zone of activeLevelData.heatZones || []) {
       const x = zone.x * width;
       const y = zone.y * height;
       const zoneWidth = zone.width * width;
@@ -2060,6 +2235,38 @@
       }
       context.strokeStyle = 'rgba(10, 7, 8, .7)';
       context.strokeRect(wall.x + .5, wall.y + .5, Math.max(0, wall.width - 1), Math.max(0, wall.height - 1));
+      context.restore();
+    }
+  }
+
+  function drawMovingPlatforms(time) {
+    if (activeLevel !== 4) return;
+    for (const platform of movingPlatforms) {
+      const { screenX: x, screenY: y, screenWidth: platformWidth, screenHeight: platformHeight } = platform;
+      const shimmer = .5 + .5 * Math.sin(time * 2 + platform.phase);
+      context.save();
+      context.shadowColor = 'rgba(255, 151, 66, .48)';
+      context.shadowBlur = 9 + shimmer * 5;
+      context.fillStyle = '#53301c';
+      context.fillRect(x, y, platformWidth, platformHeight);
+      context.shadowBlur = 0;
+      const stone = context.createLinearGradient(x, y, x, y + platformHeight);
+      stone.addColorStop(0, '#d08a45');
+      stone.addColorStop(.28, '#79502f');
+      stone.addColorStop(1, '#38251b');
+      context.fillStyle = stone;
+      context.fillRect(x, y, platformWidth, platformHeight);
+      context.fillStyle = `rgba(255, 207, 135, ${.55 + shimmer * .2})`;
+      context.fillRect(x, y, platformWidth, Math.max(2, platformHeight * .18));
+      context.strokeStyle = 'rgba(255, 203, 133, .48)';
+      context.lineWidth = 1;
+      context.strokeRect(x + .5, y + .5, Math.max(0, platformWidth - 1), Math.max(0, platformHeight - 1));
+      for (const boltX of [x + 5, x + platformWidth - 5]) {
+        context.fillStyle = '#f2bb72';
+        context.beginPath();
+        context.arc(boltX, y + platformHeight / 2, 1.4, 0, Math.PI * 2);
+        context.fill();
+      }
       context.restore();
     }
   }
